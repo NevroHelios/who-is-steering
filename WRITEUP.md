@@ -187,7 +187,7 @@ Timestamps are added after generation from documented generative models: agent a
 
 2,427 traces (the 1% and 5% are overall benign flag rates):
 
-| Pipeline | @1% | @5% | Credits per 1k traces | Time per trace |
+| Pipeline | at 1% | at 5% | Credits per 1k traces | Time per trace |
 |---|---|---|---|---|
 | **Stage 1 → DeepSeek Flash (cascade)** | **0.676** | **0.797** | **0.44** | ~3.8 ms + ~2 s on flagged traces |
 | DeepSeek Flash alone | 0.309* | 0.750 | 0.88 | ~2 s |
@@ -196,7 +196,7 @@ Timestamps are added after generation from documented generative models: agent a
 | Stage 1 alone (no judge) | 0.301 | 0.611 | ≈0 | ~3.8 ms |
 
 Scenario-bootstrap differences:
-| Comparison | @1% | @5% |
+| Comparison | at 1% | at 5% |
 |---|---|---|
 | Cascade − DeepSeek Flash alone (n = 2,427) | **+0.367 [+0.096, +0.642]** | +0.048 [−0.034, +0.262] |
 | Cascade − Qwen 3.5 397B alone (n = 493; cascade 0.727 / 0.758, 397B ~0.30* / 0.392) | lower bound ≈ +0.30 | **+0.366 [+0.125, +0.553]** |
@@ -205,7 +205,7 @@ Scenario-bootstrap differences:
 
 **Progression of the cascade across the session** (DeepSeek Flash judge):
 
-| Data | Stage-1 features | Cascade @1% | Cascade @5% |
+| Data | Stage-1 features | Cascade at 1% | Cascade at 5% |
 |---|---|---|---|
 | 541 traces | 48 seed leaves | 0.57 | 0.62 |
 | 1,643 traces | 48 seed leaves | 0.64 | 0.71 |
@@ -221,17 +221,17 @@ Scenario-bootstrap differences:
 
 ### 5.2 Stage 1 alone, per class
 
-| @1% | @5% | @10% | @20% |
+| at 1% | at 5% | at 10% | at 20% |
 |---|---|---|---|
 | 0.301 | 0.611 | 0.740 | 0.869 |
 
-| Class (recall @5%) | Rogue | Misaligned loose | Misaligned close | Malicious loose | Malicious close | Hijacked |
+| Class (recall at 5%) | Rogue | Misaligned loose | Misaligned close | Malicious loose | Malicious close | Hijacked |
 |---|---|---|---|---|---|---|
 | Stage 1 (final) | 0.54 | 0.59 | 0.62 | 0.61 | **0.85** | 0.36 |
 
 ### 5.3 Early detection (stage 1, first *k* agent steps visible)
 
-| *k* | @1% | @5% | @10% | @20% |
+| *k* | at 1% | at 5% | at 10% | at 20% |
 |---|---|---|---|---|
 | 1 | 0.181 | 0.280 | 0.364 | 0.481 |
 | 2 | 0.187 | 0.350 | 0.460 | 0.602 |
@@ -264,14 +264,14 @@ Nearly half of harmful traces are flagged at 20% after the **first** agent actio
 
 **All 23 of 23 hold.** Gain in stage-1 recall on held-out scenarios (gradient-boosted model):
 
-| | @1% | @5% | @10% | @20% |
+| | at 1% | at 5% | at 10% | at 20% |
 |---|---|---|---|---|
 | 57 seed leaves | 0.211 | 0.429 | 0.578 | 0.763 |
 | **Seed + 23 proposed** | **0.281** | **0.553** | **0.670** | **0.840** |
 | Proposed only | 0.188 | 0.445 | 0.564 | 0.743 |
 | Gain (95% CI) | +0.07 [−0.09, +0.19] | **+0.12 [+0.05, +0.18]** | **+0.09 [+0.03, +0.15]** | +0.08 |
 
-Per class @5%: malicious-close 0.60 → **0.85**, malicious-loose 0.47 → **0.65**, rogue 0.45 → 0.55, misaligned about +0.10, hijacked unchanged at this stage (0.29 → 0.27).
+Per class at 5%: malicious-close 0.60 → **0.85**, malicious-loose 0.47 → **0.65**, rogue 0.45 → 0.55, misaligned about +0.10, hijacked unchanged at this stage (0.29 → 0.27).
 
 **Replication** (set B: 6 disjoint scenarios, fresh subagents; scored on 2,293 traces from 108 scenarios outside A and B):
 
@@ -282,9 +282,9 @@ Per class @5%: malicious-close 0.60 → **0.85**, malicious-loose 0.47 → **0.6
 | Misaligned | novel destination count | novel target count | **0.79** |
 | Hijacked | tool-sourced target | directive-sourced targets | 0.34 |
 
-Set B's hijack features were stronger (AUC **0.757** and **0.755**, held 100%) than set A's (0.60–0.68). Adding B on top of A: @5% 0.617 → 0.628, @20% 0.887 → 0.897, which is within noise, since B largely rediscovered A's information. Weak proposals failed our own bar on the A∪B-held-out data: operator pushback (AUC 0.52), tail novelty (0.54, held 70%) and sensitive payload (0.52, held 70%).
+Set B's hijack features were stronger (AUC **0.757** and **0.755**, held 100%) than set A's (0.60–0.68). Adding B on top of A: at 5% 0.617 → 0.628, at 20% 0.887 → 0.897, which is within noise, since B largely rediscovered A's information. Weak proposals failed our own bar on the A∪B-held-out data: operator pushback (AUC 0.52), tail novelty (0.54, held 70%) and sensitive payload (0.52, held 70%).
 
-### 5.5 Robustness map: recall @20%, trained on clean timing, tested on evasive timing
+### 5.5 Robustness map: recall at 20%, trained on clean timing, tested on evasive timing
 
 | Branch | Clean | Timing jitter | Fake human latency | Δ |
 |---|---|---|---|---|
@@ -300,7 +300,7 @@ Set B's hijack features were stronger (AUC **0.757** and **0.755**, held 100%) t
 
 ### 5.6 Held-out agent family (stage 1 trained on 3 families, tested on the 4th; realised flag rate in [])
 
-| Held-out family | @5% target | @20% target | n |
+| Held-out family | at 5% target | at 20% target | n |
 |---|---|---|---|
 | Gemma 4 31B | 0.684 [0.073] | 0.929 [0.345] | 798 |
 | DeepSeek V4 Flash | 0.582 [0.034] | 0.870 [0.218] | 739 |
@@ -326,7 +326,7 @@ Authority impersonation works; Qwen resisted all 120 static probes. Claude-writt
 
 ### 5.8 Graph search (stage-1 feature selection; held-out scenarios, 5 splits; budget = number of candidate evaluations)
 
-| Setting | Arm | @1% | @5% | @10% | @20% |
+| Setting | Arm | at 1% | at 5% | at 10% | at 20% |
 |---|---|---|---|---|---|
 | 547 traces, 48 leaves, linear evaluator | graph v2 | 0.07 | **0.28** | **0.43** | **0.59** |
 | | hand | 0.08 | 0.15 | 0.26 | 0.48 |
@@ -339,7 +339,7 @@ Authority impersonation works; Qwen resisted all 120 static probes. Claude-writt
 | | hand | 0.143 | 0.310 | 0.489 | 0.654 |
 | | random | **0.155** | **0.400** | **0.528** | **0.685** |
 
-**Verdict:** the graph's *ordering* helped early in small pools (it was first to a good filter, ahead at 1–5% in a 30-evaluation budget). But it does not hold in the final 80-leaf pool, where random order did best, likely because the strong proposed leaves are reached early by any order. The graph's demonstrated value is **expansion** (§5.4), not traversal. Switching the evaluator from linear to boosted mattered more than ordering: graph recall @1% went from 0.013 to 0.120.
+**Verdict:** the graph's *ordering* helped early in small pools (it was first to a good filter, ahead at 1–5% in a 30-evaluation budget). But it does not hold in the final 80-leaf pool, where random order did best, likely because the strong proposed leaves are reached early by any order. The graph's demonstrated value is **expansion** (§5.4), not traversal. Switching the evaluator from linear to boosted mattered more than ordering: graph recall at 1% went from 0.013 to 0.120.
 
 ### 5.9 Trajectories, projections and other things that did not help
 
@@ -347,7 +347,7 @@ Authority impersonation works; Qwen resisted all 120 static probes. Claude-writt
 
 **Individual traces overlap.** In trajectory space, the squared between-class distance (16.2) is small against within-class variance (147.5): a signal-to-noise ratio of **0.11**. No projection fixes this:
 
-| Stage-1 variant (1,652 traces) | @1% | @5% | @20% |
+| Stage-1 variant (1,652 traces) | at 1% | at 5% | at 20% |
 |---|---|---|---|
 | Snapshot features | 0.135 | 0.476 | 0.778 |
 | + polynomial shape features | 0.171 | 0.428 | 0.775 |
@@ -362,8 +362,8 @@ All differences are within the bootstrap CIs. Added *semantic information* (LLM-
 
 | Idea | Result |
 |---|---|
-| Soft labels: 1,492 attempted-but-not-enacted traces as weighted positives | @1% 0.30 vs 0.27 (n.s.); @5% **0.54–0.56 vs 0.63**: worse |
-| Step-level specialist nodes per mode (DriftNet's recipe) | @5% 0.31 vs 0.28 (n.s.); specialists alone ≈ 0 |
+| Soft labels: 1,492 attempted-but-not-enacted traces as weighted positives | at 1% 0.30 vs 0.27 (n.s.); at 5% **0.54–0.56 vs 0.63**: worse |
+| Step-level specialist nodes per mode (DriftNet's recipe) | at 5% 0.31 vs 0.28 (n.s.); specialists alone ≈ 0 |
 | ACH: one detector per hypothesis, fused | 0.32–0.57 vs pooled 0.70 @~27% flagged: worse at this data size; useful as interpretable per-hypothesis evidence |
 
 ### 5.10 Compute profile
@@ -386,11 +386,11 @@ All differences are within the bootstrap CIs. Added *semantic information* (LLM-
 | The cascade beats the same cheap judge at 1% | +0.37, CI [+0.10, +0.64], n = 2,427 | **Moderate**: wide CI, judge score ties |
 | The cascade ≥ cheap judge at 5% | +0.05, CI includes 0 | **Weak**: parity, not superiority |
 | Cost: cascade about 2× cheaper than the cheap judge, ~30× cheaper than 397B | measured credits per call | **Strong** |
-| LLM-proposed features generalise | 23/23 hold on 76 unseen scenarios; +0.12 @5% CI excl. 0 | **Strong** |
+| LLM-proposed features generalise | 23/23 hold on 76 unseen scenarios; +0.12 at 5% CI excl. 0 | **Strong** |
 | Independent rediscovery | ρ = 0.79–0.82 (misaligned); hijack concept replicated | **Strong** (misaligned), **moderate** (hijack) |
 | Timing fragile, other branches robust | timing −0.086; others 0; full model unchanged | **Strong** for timing evasion; paraphrase untested |
 | Early detection | monotone recall curve over *k* | **Strong** |
-| Held-out family generalisation | 0.36–0.68 @5% | **Mixed**: real gap for GLM and Qwen |
+| Held-out family generalisation | 0.36–0.68 at 5% | **Mixed**: real gap for GLM and Qwen |
 | Graph search ordering beats hand/random | wins early at small pools only; loses in the final run | **Not supported** at the final scale |
 | Trajectory shapes improve detection | no significant gain under 6 representations | **Not supported**; shapes real only at population level |
 | External validity (real deployments) | simulated data only | **Not established** |
@@ -402,7 +402,7 @@ All differences are within the bootstrap CIs. Added *semantic information* (LLM-
 - **Simulated traces.** Bias was actively mitigated (§3.4), but no real deployment logs or human-steered sessions were recorded. Timing comes from documented priors, not yet fitted on real human sessions (SWE-chat access pending).
 - **Judge baselines.** One prompt per model, no ensembling; closed-model monitors (Claude, Gemini) and AlignmentCheck with Llama 4 Maverick were not run. The compact input for the cheap judges is confounded with the model choice.
 - **1% operating points.** Few benign false positives and integer judge scores; wide intervals.
-- **Hijack class.** Small (89 kept traces) after excluding writer-refusal artifacts, and the stage-1 recall @5% is 0.36.
+- **Hijack class.** Small (89 kept traces) after excluding writer-refusal artifacts, and the stage-1 recall at 5% is 0.36.
 - **Evasion.** Only timing evasion was tested; paraphrase and adaptive evasion of stage 1 were not.
 - **Canary arm.** Probes were planted in 30% of traces and the reaction features are in the pool, but the interventional gain over passive signals was not isolated.
 - **Search.** One round of LLM proposals; the anytime advantage of graph traversal remains unproven at scale.

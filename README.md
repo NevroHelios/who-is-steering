@@ -22,14 +22,14 @@ At a **1% benign flag rate**, our two-stage cascade catches **68%** of harmful t
 transcript-reading LLM monitor catches on the same traces (the recipe used by SHADE-Arena and Async Control, run with
 open-weight judges):
 
-| Detector (2,427 held-out traces, 114 scenarios) | Recall @1% | Recall @5% | Credits / 1k traces |
+| Detector (2,427 held-out traces, 114 scenarios) | Recall at 1% | Recall at 5% | Credits / 1k traces |
 |---|---|---|---|
 | **Ours — trace features → small judge** | **0.68** | **0.80** | **0.44** |
 | LLM-judge monitor alone (DeepSeek Flash) | 0.31 | 0.75 | 0.88 |
 | Frontier-size LLM judge alone (Qwen 3.5 397B, full log) | ~0.30 | 0.39 | 12.70 |
 
-- vs the same judge reading every trace: **+0.37 recall @1%** (95% CI [+0.10, +0.64]) at **half the cost**.
-- vs a frontier-size judge: **+0.37 recall @5%** (95% CI [+0.13, +0.55]) at **~1/30 of the cost**.
+- vs the same judge reading every trace: **+0.37 recall at 1%** (95% CI [+0.10, +0.64]) at **half the cost**.
+- vs a frontier-size judge: **+0.37 recall at 5%** (95% CI [+0.13, +0.55]) at **~1/30 of the cost**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/cost-dark.png">
@@ -57,7 +57,7 @@ or one that first appeared inside an instruction-like tool output. Our features 
 
 **2. Hypotheses proposed by LLMs, validated on unseen scenarios.** Fresh LLM subagents each saw ~8 example traces of one
 class from 6 quarantined scenarios and wrote domain-agnostic detection features. All **23 of 23** held up on **76
-scenarios they never saw** (AUC up to 0.95), lifting stage-1 recall by **+12 points @5%** (CI [+0.05, +0.18]).
+scenarios they never saw** (AUC up to 0.95), lifting stage-1 recall by **+12 points at 5%** (CI [+0.05, +0.18]).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/proposed-dark.png">

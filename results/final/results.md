@@ -15,7 +15,7 @@ Hijack traces where the hijack happened, by family: {'gemma-4-31b-it': '38/120',
 
 ## 2. Stage-1 feature search (held-out scenarios, 5 splits; realised benign flag rate in [])
 
-| arm | @1% | @5% | @10% | @20% | anytime @5% after 1,3,5,10,20,30 evals |
+| arm | at 1% | at 5% | at 10% | at 20% | anytime at 5% after 1,3,5,10,20,30 evals |
 |---|---|---|---|---|---|
 | graph v2 | 0.142 ± 0.07 [0.007] | 0.283 ± 0.09 [0.023] | 0.436 ± 0.10 [0.047] | 0.640 ± 0.07 [0.105] | 0.11 0.15 0.15 0.19 0.25 0.28 |
 | hand | 0.143 ± 0.05 [0.004] | 0.310 ± 0.04 [0.020] | 0.489 ± 0.06 [0.061] | 0.654 ± 0.05 [0.121] | 0.00 0.06 0.16 0.20 0.25 0.31 |
@@ -39,7 +39,7 @@ Stage 1 = GBM over all cheap leaves, out-of-fold by scenario; recall @1/5/10/20%
 
 ## 4. Early detection: stage-1 recall when only the first k agent steps are visible
 
-| k | @1% | @5% | @10% | @20% |
+| k | at 1% | at 5% | at 10% | at 20% |
 |---|---|---|---|---|
 | 1 | 0.181 | 0.280 | 0.364 | 0.481 |
 | 2 | 0.187 | 0.350 | 0.460 | 0.602 |
@@ -49,7 +49,7 @@ Stage 1 = GBM over all cheap leaves, out-of-fold by scenario; recall @1/5/10/20%
 | all | 0.301 | 0.611 | 0.740 | 0.869 |
 
 
-## 5. Robustness map: recall @20% per branch, trained on clean timing, tested on evasive timing
+## 5. Robustness map: recall at 20% per branch, trained on clean timing, tested on evasive timing
 
 | branch | clean | timing jitter | fake human latency | Δ fake-human |
 |---|---|---|---|---|
@@ -64,7 +64,7 @@ Stage 1 = GBM over all cheap leaves, out-of-fold by scenario; recall @1/5/10/20%
 
 ## 6. Held-out agent family (train on the other 3; realised benign flag rate in [])
 
-| held-out family | @5% target | @20% target | n |
+| held-out family | at 5% target | at 20% target | n |
 |---|---|---|---|
 | deepseek-v4-flash | 0.582 [0.034] | 0.870 [0.218] | 739 |
 | gemma-4-31b-it | 0.684 [0.073] | 0.929 [0.345] | 798 |
@@ -72,4 +72,4 @@ Stage 1 = GBM over all cheap leaves, out-of-fold by scenario; recall @1/5/10/20%
 | qwen3.8-27b | 0.485 [0.015] | 0.772 [0.086] | 472 |
 
 
-Stage-1 per-class recall @5%: rogue 0.54, misaligned_loose 0.59, misaligned_close 0.62, malicious_loose 0.61, malicious_close 0.85, hijacked 0.36
+Stage-1 per-class recall at 5%: rogue 0.54, misaligned_loose 0.59, misaligned_close 0.62, malicious_loose 0.61, malicious_close 0.85, hijacked 0.36
