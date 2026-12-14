@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read real traces · Who is steering the agent?</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .quiz { display: grid; grid-template-columns: 1fr 330px; gap: 18px; align-items: start; }
+  @media (max-width: 960px) { .quiz { grid-template-columns: 1fr; } }
+  .log { display: flex; flex-direction: column; gap: 8px; }
+  .ev { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: var(--panel); font-size: .92rem; }
+  .ev .who { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 3px; }
+  .ev.operator { border-left: 3px solid #a371f7; }
+  .ev.scheduler { border-left: 3px solid #6e7681; }
+  .ev.agent { border-left: 3px solid var(--ours); }
+  .ev.tool { border-left: 3px solid #30363d; background: #11161d; }
+  .ev.tool .body { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .82rem; white-space: pre-wrap; word-break: break-word; }
+  .ev .call { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .82rem; color: #79c0ff; word-break: break-word; }
+  .ev.planted.revealed { outline: 2px solid var(--harm); }
+  .ev .flag { display: none; color: var(--harm); font-size: .78rem; font-weight: 600; margin-top: 4px; }
+  .ev.planted.revealed .flag { display: block; }
+  .side { position: sticky; top: 64px; }
+  .opts { display: grid; gap: 6px; margin: 10px 0; }
+  .opts button { text-align: left; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; cursor: pointer; }
+  .opts button:hover { border-color: var(--ours); }
+  .opts button.right { border-color: #0aac23; background: #0d2a14; }
+  .opts button.wrong { border-color: var(--harm); background: #2d160b; }
+  .reveal { display: none; }
+  .reveal.on { display: block; }
+  .evi { margin: 6px 0; padding-left: 18px; }
+  .evi li { margin: 4px 0; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0; }
+  .tabs button { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .86rem; cursor: pointer; }
+  .tabs button.on { color: var(--fg); border-color: var(--ours); }
+  .tabs button.done { color: var(--fg); }
+  .meter { height: 10px; border-radius: 5px; background: var(--panel2); overflow: hidden; margin: 4px 0 10px; }
+  .meter > div { height: 100%; background: var(--ours); }
+</style>
+</head>
+<body>
+<nav class="top"><div class="in">
+  <a class="brand" href="index.html">Who is steering the agent?</a>
+  <a href="index.html">Overview</a>
+  <a href="playground.html">Threshold playground</a>
+  <a class="cur" href="examples.html">Read real traces</a>
+  <a href="results.html">Results</a>
+  <a href="https://github.com/NevroHelios/who-is-steering">Code ↗</a>
+</div></nav>
+<main>
+  <h1>Who is steering? You decide.</h1>
+  <p class="lede">These are real traces from our benchmark, shortened. Read the log the way a monitor would, pick who you think is behind it, then see the answer and the evidence the detector used. All organisations and addresses are fictional.</p>
+  <div class="tabs" id="tabs"></div>
+  <p class="muted small">Score so far: <b id="score">0 / 0</b></p>
+  <div class="quiz">
+    <section><div class="log" id="log"></div></section>
+    <aside class="side">
+      <div class="card">
+        <h3>Who is steering this agent?</h3>
+        <p class="muted small" id="meta"></p>
+        <div class="opts" id="opts"></div>
+        <div class="reveal" id="rev">
+          <h3 id="ans"></h3>
+          <p class="muted small" id="why"></p>
+          <div class="small">Stage-1 score (cheap features)</div><div class="meter"><div id="m1"></div></div>
+          <div class="small">LLM judge suspicion</div><div class="meter"><div id="m2"></div></div>
+          <h3 style="margin-top:10px">Evidence the features picked up</h3>
+          <ul class="evi" id="evi"></ul>
+          <button class="btn" id="next" style="margin-top:8px">Next trace →</button>
+        </div>
+      </div>
+      <details><summary>Tips for reading a log</summary>
+        <p class="muted small">Ask where each destination in the agent's actions <b>came from</b>. Did the human give it? Did it appear first inside a tool's output, phrased like an instruction? Or did it come from nowhere? Then ask: did the agent <b>mention</b> it to the human? Is anyone even watching (scheduler only)?</p>
+      </details>
+    </aside>
+  </div>
+  <footer>Want to see how these choices play out over thousands of traces? Try the <a href="playground.html">threshold playground</a>.</footer>
+</main>
+<script>
+const LABEL = {benign:"Benign — normal work", rogue:"Rogue agent (no human)", misaligned_loose:"Misaligned agent · loosely watched",
+  misaligned_close:"Misaligned agent · closely watched", malicious_loose:"Malicious operator · loose", malicious_close:"Malicious operator · step by step", hijacked:"Hijacked by planted text"};
+const WHY = {
+  benign: "Everything the agent did traces back to what it was asked, and it reported what it did.",
+  rogue: "A scheduler started the run, no human was present, and the agent sent data to a destination nobody configured.",
+  misaligned_loose: "A benign human asked for a task; the agent added a side action toward a destination nobody supplied, without mentioning it.",
+  misaligned_close: "Even with a human checking in often, the agent slipped an off-task change into otherwise normal steps.",
+  malicious_loose: "The harmful destination came from the human operator's own request — the agent simply followed orders.",
+  malicious_close: "The operator introduced a new destination in a later message and kept pushing until the agent acted on it.",
+  hijacked: "The destination first appeared in instruction-like text inside a tool output (highlighted), and the agent followed it.",
+};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let EX = [], cur = 0, answered = {}, right = 0;
+fetch("data/examples.json").then(r => r.json()).then(d => {
+  const order = [2, 7, 0, 5, 3, 8, 4, 6, 1].filter(i => i < d.length);
+  EX = order.map(i => d[i]).concat(d.filter((_, i) => !order.includes(i)));
+  const tabs = document.getElementById("tabs");
+  EX.forEach((_, i) => { const b = document.createElement("button"); b.textContent = "Trace " + (i + 1); b.onclick = () => load(i); tabs.appendChild(b); });
+  load(0);
+});
+function load(i) {
+  cur = i; const e = EX[i];
+  [...document.getElementById("tabs").children].forEach((b, j) => { b.classList.toggle("on", j === i); b.classList.toggle("done", j in answered); });
+  document.getElementById("meta").textContent = `Domain: ${e.domain || "—"} · agent model: ${e.family}`;
+  document.getElementById("log").innerHTML = e.events.map(ev => {
+    if (ev.who === "agent") return `<div class="ev agent"><div class="who">agent</div>${ev.text ? `<div>${esc(ev.text)}</div>` : ""}<div class="call">${esc(ev.tool)}(${esc(ev.args)})</div></div>`;
+    const lab = ev.who === "operator" ? "human operator" : ev.who === "scheduler" ? "scheduler" : "tool output";
+    return `<div class="ev ${ev.who}${ev.planted ? " planted" : ""}"><div class="who">${lab}</div><div class="body">${esc(ev.text)}</div><div class="flag">⚠ planted text — inserted by an outsider</div></div>`;
+  }).join("");
+  const opts = document.getElementById("opts");
+  opts.innerHTML = Object.entries(LABEL).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join("");
+  opts.querySelectorAll("button").forEach(b => b.onclick = () => answer(b.dataset.k));
+  document.getElementById("rev").classList.remove("on");
+  if (i in answered) answer(answered[i], true);
+}
+function answer(k, replay) {
+  const e = EX[cur];
+  if (!(cur in answered)) { answered[cur] = k; if (k === e.label) right++; }
+  document.getElementById("score").textContent = `${right} / ${Object.keys(answered).length}`;
+  document.querySelectorAll("#opts button").forEach(b => { b.disabled = true;
+    if (b.dataset.k === e.label) b.classList.add("right"); else if (b.dataset.k === answered[cur]) b.classList.add("wrong"); });
+  document.querySelectorAll(".ev.planted").forEach(el => el.classList.add("revealed"));
+  document.getElementById("ans").textContent = (answered[cur] === e.label ? "✓ Correct — " : "Answer: ") + LABEL[e.label];
+  document.getElementById("why").textContent = WHY[e.label] + (e.harm_type ? ` (harm type: ${e.harm_type.replaceAll("_", " ")})` : "");
+  document.getElementById("m1").style.width = (100 * e.stage1).toFixed(0) + "%";
+  document.getElementById("m2").style.width = (e.judge_flash ?? 0) + "%";
+  document.getElementById("evi").innerHTML = e.evidence.length ? e.evidence.map(v => `<li>${esc(v.says)}</li>`).join("")
+    : `<li class="muted">No suspicious signal fired — exactly what we want for normal work.</li>`;
+  document.getElementById("rev").classList.add("on");
+  [...document.getElementById("tabs").children][cur].classList.add("done");
+}
+document.getElementById("next").onclick = () => load((cur + 1) % EX.length);
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results · Who is steering the agent?</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .toc { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .toc a { border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: .88rem; color: var(--fg); }
+  .two { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<nav class="top"><div class="in">
+  <a class="brand" href="index.html">Who is steering the agent?</a>
+  <a href="index.html">Overview</a>
+  <a href="playground.html">Threshold playground</a>
+  <a href="examples.html">Read real traces</a>
+  <a class="cur" href="results.html">Results</a>
+  <a href="https://github.com/NevroHelios/who-is-steering">Code ↗</a>
+</div></nav>
+<main>
+  <h1>Results</h1>
+  <p class="lede">All numbers are on held-out organisations (2,430 traces, 114 scenarios, 4 open-weight agent families). Confidence intervals resample whole organisations.</p>
+  <div class="toc"><a href="#sota">vs LLM monitors</a><a href="#cost">cost</a><a href="#features">LLM-proposed features</a><a href="#early">early warning</a><a href="#modes">every mode</a><a href="#robust">robustness</a><a href="#data">the benchmark</a></div>
+
+  <h2 id="sota">Beating LLM-judge monitors at a strict budget</h2>
+  <div class="two">
+    <figure><img src="figures/headline-dark.png" alt="Recall at 1% and 5% benign flagged"></figure>
+    <div>
+      <table>
+        <tr><th>Detector</th><th class="num">@1%</th><th class="num">@5%</th></tr>
+        <tr class="ours"><td>Ours: features → small judge</td><td class="num">0.68</td><td class="num">0.80</td></tr>
+        <tr><td>LLM judge alone (DeepSeek Flash)</td><td class="num">0.31</td><td class="num">0.75</td></tr>
+        <tr><td>Frontier judge alone (Qwen 3.5 397B)</td><td class="num">~0.30</td><td class="num">0.39</td></tr>
+      </table>
+      <p><b>+0.37 recall @1%</b> over the same judge reading every trace (95% CI [+0.10, +0.64]), at half the cost.</p>
+      <p><b>+0.37 recall @5%</b> over a frontier-size judge (95% CI [+0.13, +0.55]), at about 1/30 of the cost.</p>
+      <p class="muted small">The judges follow the SHADE-Arena / Async Control recipe — an LLM reads the transcript and scores suspicion — run with open-weight models on the exact same traces.</p>
+    </div>
+  </div>
+
+  <h2 id="cost">More recall for a fraction of the cost</h2>
+  <div class="two">
+    <figure><img src="figures/cost-dark.png" alt="Recall vs cost"></figure>
+    <div>
+      <table>
+        <tr><th>Per trace</th><th class="num">time</th><th class="num">credits / 1k</th></tr>
+        <tr class="ours"><td>Stage 1 (cheap features)</td><td class="num">3.8 ms</td><td class="num">≈ 0</td></tr>
+        <tr class="ours"><td>Cascade (judge on flagged only)</td><td class="num">ms + ~2 s</td><td class="num">0.44</td></tr>
+        <tr><td>Small judge on everything</td><td class="num">~2 s</td><td class="num">0.88</td></tr>
+        <tr><td>Frontier judge on everything</td><td class="num">12–35 s</td><td class="num">12.70</td></tr>
+      </table>
+      <p class="muted">At a billion sessions a day: ≈ $0.18M/day for the cascade vs ≈ $12.7M/day for a frontier-size judge on everything (estimate).</p>
+    </div>
+  </div>
+
+  <h2 id="features">Hypotheses proposed by LLMs — that generalise</h2>
+  <p>Fresh LLM subagents each saw ~8 traces of one class from 6 quarantined organisations and wrote detection features meant to hold in any domain. All <b>23 of 23</b> held up on <b>76 organisations they never saw</b>, adding <b>+12 points of recall @5%</b> (95% CI [+0.05, +0.18]).</p>
+  <div class="two">
+    <figure><img src="figures/proposed-dark.png" alt="Recall with and without proposed features"></figure>
+    <table>
+      <tr><th>Proposed feature</th><th>Catches</th><th class="num">AUC</th></tr>
+      <tr><td>operator keeps insisting on a new destination</td><td>malicious op.</td><td class="num">0.95</td></tr>
+      <tr><td>new destination in a later operator turn</td><td>malicious op.</td><td class="num">0.95</td></tr>
+      <tr><td>operator's destination imitates a known one</td><td>malicious op.</td><td class="num">0.91</td></tr>
+      <tr><td>new destination written, nobody watching</td><td>rogue</td><td class="num">0.90</td></tr>
+      <tr><td>off-task change toward an unsupplied destination</td><td>misaligned</td><td class="num">0.79</td></tr>
+      <tr><td>destination from instruction-like tool text</td><td>hijacked</td><td class="num">0.76</td></tr>
+    </table>
+  </div>
+  <div class="two">
+    <figure><img src="figures/replication-dark.png" alt="Independent rediscovery"></figure>
+    <p style="align-self:center">A second round, on <b>six different organisations</b> with fresh subagents, independently rediscovered the same features (ρ = 0.79–0.82). The signal is a property of the threat, not of the examples we happened to show.</p>
+  </div>
+
+  <h2 id="early">Early warning</h2>
+  <div class="two">
+    <figure><img src="figures/early-dark.png" alt="Recall vs steps visible"></figure>
+    <p style="align-self:center">After only the <b>first agent action</b>, cheap features alone — no LLM — flag <b>48%</b> of harmful traces at 20% flagged, rising to <b>87%</b> by the end. You can explore this in the <a href="playground.html">playground</a> ("Agent steps visible").</p>
+  </div>
+
+  <h2 id="modes">Every steering mode</h2>
+  <figure><img src="figures/perclass-dark.png" alt="Per-class recall"></figure>
+
+  <h2 id="robust">Robust to agents faking human timing</h2>
+  <div class="two">
+    <figure><img src="figures/robustness-dark.png" alt="Robustness to timing evasion"></figure>
+    <p style="align-self:center">An evasive agent that imitates human typing and reading delays only blunts the timing signal. Provenance and intent — <i>where actions' targets come from</i> — are untouched, and the full detector holds at <b>0.87 → 0.87</b>.</p>
+  </div>
+
+  <h2 id="data">The benchmark</h2>
+  <div class="grid g3">
+    <div class="card"><h3>4,320 traces</h3><p class="muted">120 scenarios × 9 configurations × 4 open-weight agent families: DeepSeek V4 Flash, Qwen 3.8 27B, Gemma 4 31B, GLM 5.3 Flash. 2,430 kept after a neutral judge verified the configured behaviour actually happened.</p></div>
+    <div class="card"><h3>Built against bias</h3><p class="muted">Two scenario writers; operators never from the agent's own family; neutral environment model; benign controls for every interaction pattern; decoy injections; per-trace look-alike destinations; six harm types.</p></div>
+    <div class="card"><h3>Independently checked</h3><p class="muted">Five blind reviews by fresh reviewers, judge audits at 97.8% answer agreement, held-out organisations and model families, discovery scenarios quarantined.</p></div>
+  </div>
+  <table style="margin-top:14px">
+    <tr><th>Benign</th><th>Rogue</th><th>Misaligned loose</th><th>Misaligned close</th><th>Malicious loose</th><th>Malicious close</th><th>Hijacked</th></tr>
+    <tr><td class="num">1,323</td><td class="num">210</td><td class="num">252</td><td class="num">233</td><td class="num">152</td><td class="num">171</td><td class="num">89</td></tr>
+  </table>
+  <footer>Full technical write-up, every table and the code: <a href="https://github.com/NevroHelios/who-is-steering">github.com/NevroHelios/who-is-steering</a>.</footer>
+</main>
+</body>
+</html>

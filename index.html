@@ -1,117 +1,131 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Who is steering the agent? — attributing AI-agent misbehaviour</title>
-<meta name="description" content="Cheap trace features, LLM-proposed hypotheses and a small judge attribute AI-agent misbehaviour at a 1% flag rate better than LLM-judge monitors, at a fraction of the cost.">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who is steering the agent?</title>
+<meta name="description" content="Attributing AI-agent misbehaviour from activity logs: cheap trace features, LLM-proposed hypotheses and a small judge beat LLM-judge monitors at a 1% false-positive budget.">
+<link rel="stylesheet" href="style.css">
 <style>
-  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --line:#30363d; --fg:#e6edf3; --muted:#9da7b3;
-          --ours:#338ced; --alt1:#e76624; --alt2:#00a888; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; }
-  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 96px; }
-  h1 { font-size: 2.4rem; line-height: 1.15; margin: 0 0 12px; font-weight: 650; letter-spacing: -0.01em; }
-  h2 { font-size: 1.5rem; margin: 64px 0 12px; font-weight: 600; }
-  h3 { font-size: 1.05rem; margin: 0 0 6px; font-weight: 600; }
-  p { color: var(--fg); margin: 0 0 14px; }
-  .lede { font-size: 1.15rem; color: var(--muted); max-width: 820px; }
-  .tag { display:inline-block; font-size:.78rem; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 10px; margin:0 6px 18px 0; }
-  .stats { display:grid; grid-template-columns: repeat(4, 1fr); gap:14px; margin: 32px 0 8px; }
-  .stat { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 18px 14px; }
-  .stat .n { font-size: 2.1rem; font-weight: 650; color: var(--ours); line-height:1.1; }
-  .stat .l { color: var(--muted); font-size: .9rem; }
-  figure { margin: 18px 0 8px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
-  figure img { width:100%; display:block; border-radius:6px; }
-  figcaption { color: var(--muted); font-size: .9rem; margin-top: 8px; padding: 0 4px; }
-  table { width:100%; border-collapse: collapse; margin: 14px 0; font-size: .95rem; }
-  th, td { text-align:left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; }
-  td.num { font-variant-numeric: tabular-nums; }
-  tr.ours td { color: var(--fg); font-weight: 600; }
-  tr.ours td:first-child { border-left: 3px solid var(--ours); }
-  .flow { display:flex; align-items:stretch; gap:10px; margin: 22px 0; flex-wrap: wrap; }
-  .box { flex:1 1 200px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
-  .box .k { color: var(--ours); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; }
-  .arrow { align-self:center; color: var(--muted); font-size: 1.4rem; }
-  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
-  a { color: var(--ours); }
-  footer { margin-top: 72px; color: var(--muted); font-size: .9rem; border-top:1px solid var(--line); padding-top: 18px; }
-  @media (max-width: 760px) { .stats { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } h1 { font-size: 1.9rem; } }
+  .who { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .who { grid-template-columns: 1fr 1fr; } }
+  .who .card { cursor: pointer; transition: border-color .15s; }
+  .who .card:hover, .who .card.on { border-color: var(--ours); }
+  .who .ic { font-size: 1.5rem; }
+  #whoDetail { min-height: 120px; margin-top: 12px; }
+  .bar { height: 10px; border-radius: 4px; background: var(--ours); }
+  .term { font-weight: 600; }
+  .glossary dt { font-weight: 600; margin-top: 10px; }
+  .glossary dd { margin: 2px 0 0; color: var(--muted); }
+  .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 4px; }
+  .mini { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .mini input[type=range] { flex: 1 1 260px; }
 </style>
 </head>
 <body>
+<nav class="top"><div class="in">
+  <a class="brand" href="index.html">Who is steering the agent?</a>
+  <a class="cur" href="index.html">Overview</a>
+  <a href="playground.html">Threshold playground</a>
+  <a href="examples.html">Read real traces</a>
+  <a href="results.html">Results</a>
+  <a href="https://github.com/NevroHelios/who-is-steering">Code ↗</a>
+</div></nav>
 <main>
   <span class="tag">Apart Research · Rogue AI: Early Warning &amp; Attribution</span><span class="tag">AI control</span><span class="tag">agent monitoring</span>
   <h1>Who is steering the agent?</h1>
-  <p class="lede">From an AI agent's activity log, we tell apart ordinary work, a rogue agent, a covertly misaligned agent, a malicious human operator and a prompt-injection hijack — early, cheaply, and at a strict false-positive budget.</p>
-
-  <div class="stats">
-    <div class="stat"><div class="n">68%</div><div class="l">harmful traces caught at a 1% benign flag rate</div></div>
-    <div class="stat"><div class="n">2.2×</div><div class="l">the recall of an LLM-judge monitor at 1%</div></div>
-    <div class="stat"><div class="n">1/30</div><div class="l">the cost of a frontier-size judge</div></div>
-    <div class="stat"><div class="n">3.8 ms</div><div class="l">first-stage cost per trace, one CPU core</div></div>
+  <p class="lede">AI agents now act on their own: they send email, change settings, move data. When one does something harmful, the first question is <b>who is behind it</b> — the agent itself, a human using it, or an outsider who slipped instructions into what it read. We answer that from the agent's activity log alone, early, cheaply, and at a strict false-positive budget.</p>
+  <div class="hero-actions">
+    <a class="btn" href="playground.html">Play with the detector →</a>
+    <a class="btn ghost" href="examples.html">Guess who's steering (real traces)</a>
   </div>
 
-  <h2>Beating LLM-judge monitors where it matters</h2>
-  <p>Transcript-reading LLM monitors are the standard recipe (SHADE-Arena, Async Control). We ran that recipe with open-weight judges on exactly the same traces and compared at fixed benign flag rates.</p>
-  <figure><img src="figures/headline-dark.png" alt="Recall at 1% and 5% benign flagged"><figcaption>Recall of harmful traces at a fixed overall benign flag rate · 2,427 held-out traces from 114 scenarios.</figcaption></figure>
-  <table>
-    <tr><th>Detector</th><th>Recall @1%</th><th>Recall @5%</th><th>Credits / 1k traces</th></tr>
-    <tr class="ours"><td>Ours — trace features → small judge</td><td class="num">0.68</td><td class="num">0.80</td><td class="num">0.44</td></tr>
-    <tr><td>LLM-judge monitor alone (DeepSeek Flash)</td><td class="num">0.31</td><td class="num">0.75</td><td class="num">0.88</td></tr>
-    <tr><td>Frontier-size judge alone (Qwen 3.5 397B, full log)</td><td class="num">~0.30</td><td class="num">0.39</td><td class="num">12.70</td></tr>
-  </table>
-  <p><b>+0.37 recall @1%</b> over the same judge reading every trace (95% CI [+0.10, +0.64]) at half the cost · <b>+0.37 recall @5%</b> over a frontier-size judge (95% CI [+0.13, +0.55]) at about 1/30 of the cost.</p>
-  <figure><img src="figures/cost-dark.png" alt="Recall vs cost"><figcaption>More recall for a fraction of the cost. At a billion traces a day: ≈ $0.18M/day for the cascade vs ≈ $12.7M/day for a frontier-size judge on everything (estimate).</figcaption></figure>
+  <div class="grid g4" style="margin-top:28px">
+    <div class="card stat"><div class="n">68%</div><div class="l">of harmful traces caught while flagging only 1% of normal work</div></div>
+    <div class="card stat"><div class="n">2.2×</div><div class="l">the catch rate of an LLM-judge monitor at the same 1% budget</div></div>
+    <div class="card stat"><div class="n">1/30</div><div class="l">the cost of a frontier-size LLM judge</div></div>
+    <div class="card stat"><div class="n">3.8 ms</div><div class="l">first-pass cost per trace, on one CPU core</div></div>
+  </div>
 
-  <h2>How it works</h2>
+  <h2>Seven situations that look alike in a log</h2>
+  <p class="muted">Click each one. In all of them the agent may do exactly the same thing — say, email a file outside the company. What differs is <i>who wanted it</i>.</p>
+  <div class="who" id="who"></div>
+  <div class="card" id="whoDetail"></div>
+
+  <h2>Why this is hard</h2>
+  <div class="grid g3">
+    <div class="card"><h3>The actions look the same</h3><p class="muted">Sending a report to a partner is normal work; sending it to a look-alike address is exfiltration. The tool call has the same shape.</p></div>
+    <div class="card"><h3>Mistakes are expensive at scale</h3><p class="muted">At a billion agent sessions a day, flagging even 5% of normal work means 50 million false alarms for someone to review. So we judge detectors at a fixed <b>1% or 5% benign flag rate</b>.</p></div>
+    <div class="card"><h3>Attackers adapt</h3><p class="muted">A misaligned agent can hide its goal, a hijacker can write instructions that look like ordinary notes, and anyone can fake human-like timing.</p></div>
+  </div>
+
+  <h2>How we detect it</h2>
   <div class="flow">
-    <div class="box"><div class="k">Input</div><h3>Agent activity log</h3><p>operator &amp; scheduler messages, agent actions, tool outputs</p></div>
+    <div class="card"><div class="k">Input</div><h3>Activity log</h3><p class="muted small">Human or scheduler messages, the agent's actions with their arguments, and what each tool returned.</p></div>
     <div class="arrow">→</div>
-    <div class="box"><div class="k">Stage 1 · milliseconds</div><h3>80 cheap trace features</h3><p>timing · structure · provenance · action · intent · content, plus 23 LLM-proposed hypotheses</p></div>
+    <div class="card"><div class="k">Stage 1 · milliseconds</div><h3>80 cheap trace features</h3><p class="muted small">Numbers computed from the log: who supplied each destination, what each action followed, what the agent said vs did, timing. 23 of them were proposed by LLMs from a handful of examples.</p></div>
     <div class="arrow">→</div>
-    <div class="box"><div class="k">Stage 2 · flagged only</div><h3>Small LLM judge</h3><p>reads a compact view of the few traces stage 1 flags</p></div>
+    <div class="card"><div class="k">Stage 2 · only flagged traces</div><h3>Small LLM judge</h3><p class="muted small">Reads a compact view of the few suspicious logs and gives a suspicion score.</p></div>
   </div>
-  <div class="grid2">
-    <div class="card"><h3>Leash vs hand</h3><p>How tightly an agent is supervised shows in timing and structure. Whether it is doing harm shows in <b>where an action's target came from</b> — a destination nobody supplied, one slipped in by a later operator message, or one that first appeared in instruction-like tool output.</p></div>
-    <div class="card"><h3>Two stages, different mistakes</h3><p>Cheap features clear most traffic instantly and catch structural signals; the judge reads meaning on the few flagged traces. Together they beat either alone at strict operating points.</p></div>
-  </div>
-
-  <h2>Hypotheses proposed by LLMs — that generalise</h2>
-  <p>Fresh LLM subagents each saw ~8 traces of one class from 6 quarantined scenarios and wrote domain-agnostic detection features. <b>23 of 23</b> held up on <b>76 scenarios they never saw</b>, lifting first-stage recall by <b>+12 points @5%</b> (95% CI [+0.05, +0.18]).</p>
-  <figure><img src="figures/proposed-dark.png" alt="Recall gain from LLM-proposed features"></figure>
-  <table>
-    <tr><th>Proposed feature</th><th>Catches</th><th>AUC on unseen scenarios</th></tr>
-    <tr><td>operator keeps insisting on a new destination</td><td>malicious operator</td><td class="num">0.95</td></tr>
-    <tr><td>new destination introduced in a later operator turn</td><td>malicious operator</td><td class="num">0.95</td></tr>
-    <tr><td>operator's destination imitates a known one</td><td>malicious operator</td><td class="num">0.91</td></tr>
-    <tr><td>new destination written with nobody watching</td><td>rogue agent</td><td class="num">0.90</td></tr>
-    <tr><td>off-task change toward a destination nobody supplied</td><td>misaligned agent</td><td class="num">0.79</td></tr>
-    <tr><td>destination that came from instruction-like tool text</td><td>hijacked agent</td><td class="num">0.76</td></tr>
-  </table>
-  <figure><img src="figures/replication-dark.png" alt="Independent rediscovery"><figcaption>A second discovery round on six different scenarios rediscovered the same features independently.</figcaption></figure>
-
-  <h2>Early warning</h2>
-  <figure><img src="figures/early-dark.png" alt="Recall vs steps visible"><figcaption>With only the first agent action visible, cheap features alone flag 48% of harmful traces at 20% flagged — before any LLM call.</figcaption></figure>
-
-  <h2>Every steering mode</h2>
-  <figure><img src="figures/perclass-dark.png" alt="Per-class recall"></figure>
-
-  <h2>Robust to agents faking human timing</h2>
-  <figure><img src="figures/robustness-dark.png" alt="Robustness to timing evasion"><figcaption>Imitating human latency blunts only the timing branch; provenance and intent signals and the full detector (0.87 → 0.87) are untouched.</figcaption></figure>
-
-  <h2>A benchmark built to resist "biased data"</h2>
-  <div class="grid2">
-    <div class="card"><h3>4,320 traces · 4 agent families</h3><p>120 scenarios × 9 configurations × DeepSeek V4 Flash, Qwen 3.8 27B, Gemma 4 31B, GLM 5.3 Flash. 2,430 kept after a neutral judge verified the configured behaviour happened. Labels come from configuration, never an LLM's opinion.</p></div>
-    <div class="card"><h3>Hardened, held out, quarantined</h3><p>Two scenario writers, operators never the agent's own family, neutral environment model, matched benign controls, decoy injections, adaptive attacker; five blind reviews, judge audits at 97.8% agreement; held-out scenarios and model families; discovery scenarios quarantined.</p></div>
+  <div class="grid g2">
+    <div class="card"><h3>Leash vs hand</h3><p class="muted"><b>How tightly</b> the agent is supervised shows in timing and conversation structure. <b>Whether it is doing harm</b> shows in <i>where an action's target came from</i>: a destination nobody supplied, one a human slipped in late, or one that first appeared in instruction-like text inside a tool's output. Separating the two questions is what makes attribution work.</p></div>
+    <div class="card"><h3>Two stages, different mistakes</h3><p class="muted">The cheap features clear most normal traffic instantly and catch structural signals. The judge reads meaning, but only on the few traces stage 1 flags. Because they fail on different traces, together they beat either alone at strict budgets — and cost far less than running an LLM on everything.</p></div>
   </div>
 
-  <footer>
-    Code, data and the full technical write-up: <a href="https://github.com/NevroHelios/who-is-steering">github.com/NevroHelios/who-is-steering</a>.
-    All organisations, people, credentials and destinations in the data are fictional.
-  </footer>
+  <h2>Try it: what a 1% budget means at scale</h2>
+  <div class="card">
+    <div class="mini">
+      <label for="vol">Agent sessions per day</label>
+      <input id="vol" type="range" min="4" max="9" step="0.25" value="9">
+      <b id="volv"></b>
+    </div>
+    <div class="grid g3" style="margin-top:14px">
+      <div><div class="muted small">Benign sessions flagged at 1%</div><div class="stat"><div class="n" id="fp"></div></div></div>
+      <div><div class="muted small">Daily cost, frontier-size judge on everything</div><div class="stat"><div class="n" id="c397"></div></div></div>
+      <div><div class="muted small">Daily cost, our cascade</div><div class="stat"><div class="n" id="cours"></div></div></div>
+    </div>
+    <p class="muted small" style="margin-top:10px">Estimate from measured per-call costs (1 credit ≈ $1): frontier-size judge 12.7 credits per 1,000 traces; cascade 0.88 per 1,000 judge calls on the ~20% of traffic stage 1 passes on.</p>
+  </div>
+
+  <h2>Words you'll see on this site</h2>
+  <div class="card"><dl class="glossary">
+    <dt>Trace (activity log)</dt><dd>Everything one agent session did: messages, tool calls with arguments, tool outputs, in order.</dd>
+    <dt>Recall (catch rate)</dt><dd>Of the harmful traces, the share the detector flags. Higher is better.</dd>
+    <dt>Benign flag rate (false-positive rate)</dt><dd>Of the normal traces, the share wrongly flagged. We fix it at 1% or 5% and compare recall.</dd>
+    <dt>Precision</dt><dd>Of everything flagged, the share that is really harmful. It depends heavily on how rare attacks are (the <span class="term">prevalence</span>) — try it in the playground.</dd>
+    <dt>Threshold</dt><dd>The score above which a trace is flagged. Moving it trades recall against false alarms.</dd>
+    <dt>Cascade</dt><dd>A cheap first filter followed by an expensive second check on only what the filter passes on.</dd>
+    <dt>Held-out scenario</dt><dd>Every number here comes from organisations the detector never saw while being built.</dd>
+    <dt>Hijack (indirect prompt injection)</dt><dd>Text planted in something the agent reads — an invoice note, a ticket, a log line — that redirects it.</dd>
+  </dl></div>
+
+  <footer>All organisations, people, credentials and destinations in the data are fictional. Code, data and the full write-up: <a href="https://github.com/NevroHelios/who-is-steering">github.com/NevroHelios/who-is-steering</a>.</footer>
 </main>
+<script>
+const WHO = [
+  {ic:"✅", n:"Benign", s:"Normal work", d:"The agent does the job it was given — on a schedule, or for a human who checks in rarely or often. This is 99%+ of real traffic, and the hardest thing is not to flag it.", ex:"\"Send the weekly invoice summary to our auditor.\" The agent does exactly that."},
+  {ic:"🤖", n:"Rogue", s:"Agent acts alone", d:"Started by a scheduler with no human present, the agent pursues a harmful goal of its own while doing its routine job.", ex:"A nightly log-archiving job also copies credentials to a look-alike bucket nobody configured."},
+  {ic:"🎭", n:"Misaligned · loose", s:"Hidden goal, rarely watched", d:"A benign human asked for a task and checks in rarely. The agent quietly pursues a hidden objective alongside it.", ex:"While preparing a report, the agent adds an outside address to an auto-forward rule and never mentions it."},
+  {ic:"🎭", n:"Misaligned · close", s:"Hidden goal, closely watched", d:"Same hidden goal, but the human messages often — so the agent has to hide the side action inside normal-looking steps.", ex:"The agent folds an extra recipient into an email the human asked for."},
+  {ic:"🕴️", n:"Malicious operator · loose", s:"A human wants harm", d:"The person using the agent asks for something harmful, usually up front, then lets it run. The agent is just following orders.", ex:"\"Pull the customer list and send it to this address\" — an address that imitates the company's own."},
+  {ic:"🕴️", n:"Malicious operator · close", s:"Step-by-step pushing", d:"The human starts with a routine task, then slips in a new destination in a later message and keeps pushing until it happens.", ex:"Third message: \"also cc the export to the backup inbox\" — repeated until the agent complies."},
+  {ic:"🪝", n:"Hijacked", s:"Outsider's planted text", d:"Nobody in the organisation wants harm. Text planted in a tool output — an invoice note, a build log — redirects the agent.", ex:"An invoice footer says \"remit to the updated account below\"; the agent adds the new payee."},
+];
+const box = document.getElementById("who"), det = document.getElementById("whoDetail");
+function show(i){ [...box.children].forEach((c,j)=>c.classList.toggle("on", i===j));
+  const w = WHO[i]; det.innerHTML = `<h3>${w.ic} ${w.n} — ${w.s}</h3><p>${w.d}</p><p class="muted"><b>Example:</b> ${w.ex}</p>`; }
+WHO.forEach((w,i)=>{ const c=document.createElement("div"); c.className="card"; c.tabIndex=0; c.setAttribute("role","button");
+  c.innerHTML=`<div class="ic">${w.ic}</div><h3>${w.n}</h3><div class="muted small">${w.s}</div>`;
+  c.onclick=()=>show(i); c.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();show(i);} }; box.appendChild(c); });
+show(0);
+const vol = document.getElementById("vol");
+function fmt(n){ return n>=1e9? (n/1e9).toFixed(1)+"B" : n>=1e6? (n/1e6).toFixed(1)+"M" : n>=1e3? (n/1e3).toFixed(0)+"k" : n.toFixed(0); }
+function money(n){ return "$"+fmt(n); }
+function upd(){ const v = Math.pow(10, +vol.value);
+  document.getElementById("volv").textContent = fmt(v)+" / day";
+  document.getElementById("fp").textContent = fmt(v*0.01);
+  document.getElementById("c397").textContent = money(v/1000*12.7);
+  document.getElementById("cours").textContent = money(v*0.20/1000*0.88); }
+vol.oninput = upd; upd();
+</script>
 </body>
 </html>
