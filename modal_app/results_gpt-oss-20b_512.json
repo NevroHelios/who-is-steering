@@ -1,0 +1,27 @@
+[
+  {
+    "concurrency": 512,
+    "wall_s": 158.2,
+    "requests": 4096,
+    "errors": 0,
+    "error_samples": [],
+    "traces_completed": 512,
+    "req_per_s": 25.9,
+    "out_tok_per_s": 6336.0,
+    "in_tok_per_s": 82678.8,
+    "mean_out_tok_per_req": 244.6,
+    "mean_in_tok_per_req": 3192.4,
+    "max_prompt_tokens": 5926,
+    "lat_mean_s": 17.32,
+    "lat_p50_s": 17.71,
+    "lat_p95_s": 26.52,
+    "running_mean": 429.875,
+    "running_max": 512.0,
+    "waiting_mean": 0.969,
+    "waiting_max": 24.0,
+    "kv_usage_mean": 0.378,
+    "kv_usage_max": 0.601,
+    "prefix_hit_rate": 0.854,
+    "metric_samples": 65
+  }
+]

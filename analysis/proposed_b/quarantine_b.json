@@ -1,0 +1,18 @@
+{
+ "discovery_scenarios_B": [
+  "glm-5.3-flash#023",
+  "glm-5.3-flash#039",
+  "glm-5.3-flash#005",
+  "qwen3.8-27b#007",
+  "qwen3.8-27b#008",
+  "qwen3.8-27b#004"
+ ],
+ "discovery_scenarios_A": [
+  "glm-5.3-flash#015",
+  "glm-5.3-flash#019",
+  "glm-5.3-flash#035",
+  "glm-5.3-flash#050",
+  "qwen3.8-27b#012",
+  "qwen3.8-27b#013"
+ ]
+}

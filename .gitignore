@@ -1,0 +1,30 @@
+# secrets and local config
+.env
+*.env
+modal_app/.vllm_api_key
+**/.vllm_api_key
+*.pem
+*.key
+
+# environments and caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# not part of the published project
+research/
+pilot_runs/
+pilot_review/
+
+# large intermediate data: keep only the final dataset and judge scores
+data/*
+!data/final_traces.jsonl
+!data/judge_scores.jsonl
+!data/judge_dsflash_compact.jsonl
+!data/judge_gemma26_compact.jsonl
+!data/README.md
+
+# modal calibration logs
+modal_app/*.log
+webbeep_*.txt

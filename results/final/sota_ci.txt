@@ -1,0 +1,6 @@
+A. cascade (stage1 -> DeepSeek-Flash judge) vs SOTA-style judge alone (same cheap judge), all traces
+  @1%  cascade 0.676  vs  judge alone 0.309   diff +0.367  95% CI [+0.096, +0.642]  (n=2427)
+  @5%  cascade 0.797  vs  judge alone 0.750   diff +0.048  95% CI [-0.034, +0.262]  (n=2427)
+B. cascade (stage1 -> DeepSeek-Flash) vs frontier-size judge alone (Qwen3.5-397B, full log)
+  @1%  cascade 0.727  vs  397B judge alone 0.000   diff +0.727  95% CI [+0.296, +0.831]  (n=493)
+  @5%  cascade 0.758  vs  397B judge alone 0.392   diff +0.366  95% CI [+0.125, +0.553]  (n=493)
