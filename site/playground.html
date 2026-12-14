@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threshold playground · Who is steering the agent?</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .pg { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 960px) { .pg { grid-template-columns: 1fr; } }
+  .ctl { position: sticky; top: 64px; }
+  .ctl label { display: block; font-weight: 600; margin: 14px 0 4px; }
+  .ctl .hint { color: var(--muted); font-size: .84rem; margin: 2px 0 0; }
+  .ctl input[type=range] { width: 100%; }
+  .ctl select { width: 100%; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg button { background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px; font: inherit; font-size: .88rem; cursor: pointer; text-align: left; }
+  .seg button.on { border-color: var(--ours); background: #0f2a4a; }
+  .rowv { display: flex; justify-content: space-between; font-size: .88rem; color: var(--muted); }
+  .rowv b { color: var(--fg); font-variant-numeric: tabular-nums; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 700px) { .metrics { grid-template-columns: 1fr 1fr; } }
+  .metrics .card { padding: 12px 14px; }
+  .metrics .n { font-size: 1.7rem; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .metrics .l { color: var(--muted); font-size: .84rem; }
+  canvas { width: 100%; display: block; }
+  .chart { position: relative; }
+  .legend { display: flex; gap: 16px; font-size: .86rem; color: var(--muted); margin: 6px 0 0; flex-wrap: wrap; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .presets button { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: .84rem; cursor: pointer; }
+  .presets button:hover { border-color: var(--ours); }
+  .explain { border-left: 3px solid var(--ours); padding: 8px 14px; background: var(--panel); border-radius: 0 8px 8px 0; margin: 10px 0; }
+  .cls { display: grid; grid-template-columns: 150px 1fr 56px; gap: 8px; align-items: center; font-size: .9rem; margin: 6px 0; }
+  .cls .track { height: 14px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+  .cls .fill { height: 100%; background: var(--ours); border-radius: 4px; transition: width .2s; }
+</style>
+</head>
+<body>
+<nav class="top"><div class="in">
+  <a class="brand" href="index.html">Who is steering the agent?</a>
+  <a href="index.html">Overview</a>
+  <a class="cur" href="playground.html">Threshold playground</a>
+  <a href="examples.html">Read real traces</a>
+  <a href="results.html">Results</a>
+  <a href="https://github.com/NevroHelios/who-is-steering">Code ↗</a>
+</div></nav>
+<main>
+  <h1>Threshold playground</h1>
+  <p class="lede">Every number on this page is computed live from the <b>real per-trace scores</b> of 2,430 held-out traces (114 organisations the detector never saw while being built). Move a threshold and watch the trade-off between catching attacks and raising false alarms.</p>
+
+  <div class="pg" style="margin-top:22px">
+    <aside class="card ctl" aria-label="Controls">
+      <label>Detector</label>
+      <div class="seg" id="det">
+        <button data-d="cascade" class="on">Our cascade<br><span class="muted small">features → small judge</span></button>
+        <button data-d="s1">Stage 1 only<br><span class="muted small">cheap features, no LLM</span></button>
+        <button data-d="flash">LLM judge alone<br><span class="muted small">DeepSeek Flash</span></button>
+        <button data-d="big">Frontier judge alone<br><span class="muted small">Qwen 3.5 397B · subset</span></button>
+      </div>
+
+      <div id="t1box">
+        <label for="t1">Stage-1 threshold</label>
+        <input id="t1" type="range" min="0" max="1" step="0.001">
+        <div class="rowv"><span>flag if score ≥ <b id="t1v"></b></span><span>passes <b id="t1p"></b> of benign</span></div>
+        <p class="hint">Stage 1 scores every trace in milliseconds. In the cascade, only traces above this line reach the judge.</p>
+      </div>
+      <div id="t2box">
+        <label for="t2">Judge threshold</label>
+        <input id="t2" type="range" min="0" max="101" step="1">
+        <div class="rowv"><span>flag if suspicion ≥ <b id="t2v"></b></span><span>(0–100 scale)</span></div>
+        <p class="hint">The judge's suspicion score. Integer scores tie a lot, so this moves in steps.</p>
+      </div>
+      <label>Jump to an operating point</label>
+      <div class="presets">
+        <button data-f="0.01">1% benign flagged</button>
+        <button data-f="0.05">5%</button>
+        <button data-f="0.10">10%</button>
+        <button data-f="0.20">20%</button>
+      </div>
+
+      <div id="kbox">
+        <label for="k">Agent steps visible <span class="muted small">(stage 1 only)</span></label>
+        <select id="k"><option value="5">full trace</option><option value="0">after 1 step</option><option value="1">after 2 steps</option><option value="2">after 3 steps</option><option value="3">after 4 steps</option><option value="4">after 6 steps</option></select>
+        <p class="hint">Early warning: how much can we catch before the agent finishes?</p>
+      </div>
+
+      <label for="fam">Agent model family</label>
+      <select id="fam"><option value="">all four</option><option value="deepseek">DeepSeek V4 Flash</option><option value="gemma">Gemma 4 31B</option><option value="qwen3.8">Qwen 3.8 27B</option><option value="glm">GLM 5.3 Flash</option></select>
+
+      <label for="prev">Real-world attack prevalence</label>
+      <input id="prev" type="range" min="-4" max="-0.3" step="0.05" value="-2">
+      <div class="rowv"><span>1 harmful in <b id="prevv"></b> sessions</span></div>
+      <p class="hint">Our test set is 46% harmful; real traffic is mostly benign. Precision depends on this.</p>
+    </aside>
+
+    <section>
+      <div class="metrics">
+        <div class="card"><div class="n" id="mRec"></div><div class="l">Recall — harmful traces caught</div></div>
+        <div class="card"><div class="n" id="mFpr"></div><div class="l">Benign traces flagged</div></div>
+        <div class="card"><div class="n" id="mPrec"></div><div class="l">Precision at the chosen prevalence</div></div>
+        <div class="card"><div class="n" id="mCost"></div><div class="l">Credits per 1,000 sessions</div></div>
+      </div>
+      <div class="explain" id="story"></div>
+
+      <div class="card chart" style="margin-top:12px">
+        <h3 id="h1title">Score distribution</h3>
+        <canvas id="hist1" height="200" aria-label="Score histogram for benign and harmful traces"></canvas>
+        <div class="legend"><span><span class="dot" style="background:var(--benign)"></span>benign traces</span><span><span class="dot" style="background:var(--harm)"></span>harmful traces</span><span><span class="dot" style="background:#fff"></span>threshold — everything right of it is flagged</span></div>
+      </div>
+      <div class="card chart" id="hist2wrap" style="margin-top:12px">
+        <h3>Stage 2: judge scores of the traces stage 1 passed on</h3>
+        <canvas id="hist2" height="170" aria-label="Judge score histogram"></canvas>
+      </div>
+
+      <div class="grid g2" style="margin-top:12px">
+        <div class="card chart">
+          <h3>Trade-off curve <span class="muted small">(zoomed to ≤ 25% flagged)</span></h3>
+          <canvas id="roc" height="260" aria-label="Recall versus benign flag rate"></canvas>
+          <div class="legend"><span><span class="dot" style="background:var(--ours)"></span>this detector</span><span><span class="dot" style="background:#6e7681"></span>other detectors</span><span>● = your setting</span></div>
+        </div>
+        <div class="card">
+          <h3>Who gets caught at this setting</h3>
+          <div id="perclass"></div>
+          <p class="muted small" style="margin-top:10px">Recall per steering type. Hover a bar in the charts for counts.</p>
+        </div>
+      </div>
+
+      <details style="margin-top:14px"><summary>How these numbers are computed</summary>
+        <p class="muted">Stage-1 scores are <b>out-of-fold by organisation</b>: each trace was scored by a model trained only on other organisations. Judge scores are the zero-shot suspicion scores the LLM judges gave each trace. Recall and benign flag rate are counted directly from the 2,430 traces. Precision at a prevalence <i>p</i> is recall·p / (recall·p + flagged·(1−p)). Cost counts judge calls only (stage 1 is ≈ free): the judge sees the share of real traffic that stage 1 passes on, at the chosen prevalence.</p>
+      </details>
+    </section>
+  </div>
+  <div class="tip" id="tip"></div>
+  <footer>Data: <code>site/data/scores.json</code> in the repository. All organisations in the data are fictional.</footer>
+</main>
+<script>
+const NAMES = ["Benign","Rogue","Misaligned · loose","Misaligned · close","Malicious op. · loose","Malicious op. · close","Hijacked"];
+const COST = {flash: 0.88, big: 12.7};           // credits per 1,000 judge calls
+const C = {benign:"#00a888", harm:"#e76624", ours:"#338ced", grid:"#30363d", muted:"#9da7b3", fg:"#e6edf3", other:"#6e7681"};
+let D = null, det = "cascade";
+const $ = id => document.getElementById(id);
+const tip = $("tip");
+
+fetch("data/scores.json").then(r => r.json()).then(d => { D = d; setPreset(0.01); });
+
+function rows() {
+  const fam = $("fam").value, k = +$("k").value;
+  const out = [];
+  for (const r of D.rows) {
+    if (fam && r[1] !== fam) continue;
+    const s1 = r[2 + (det === "s1" ? k : 5)], jf = r[8], jb = r[9];
+    if (det === "flash" && jf === null) continue;
+    if (det === "cascade" && jf === null) continue;
+    if (det === "big" && jb === null) continue;
+    out.push({c: r[0], y: r[0] !== 0 ? 1 : 0, s1, j: det === "big" ? jb : jf});
+  }
+  return out;
+}
+function flagFn(t1, t2) {
+  if (det === "s1") return r => r.s1 >= t1;
+  if (det === "cascade") return r => r.s1 >= t1 && r.j >= t2;
+  return r => r.j >= t2;
+}
+function metrics(R, t1, t2) {
+  const f = flagFn(t1, t2); let tp = 0, fp = 0, P = 0, N = 0, pass1b = 0, pass1h = 0;
+  const per = Array(7).fill(0).map(() => [0, 0]);
+  for (const r of R) { const fl = f(r);
+    if (r.y) { P++; if (fl) tp++; } else { N++; if (fl) fp++; }
+    per[r.c][1]++; if (fl) per[r.c][0]++;
+    if (r.s1 >= t1) { if (r.y) pass1h++; else pass1b++; } }
+  return {rec: tp / Math.max(1, P), fpr: fp / Math.max(1, N), per, P, N,
+          p1b: pass1b / Math.max(1, N), p1h: pass1h / Math.max(1, P)};
+}
+function quantileThreshold(vals, frac) { // smallest threshold so share >= thr is <= frac
+  const s = [...vals].sort((a, b) => b - a); const idx = Math.floor(frac * s.length);
+  if (idx >= s.length) return -1;
+  return idx <= 0 ? s[0] + 1e-9 : s[idx - 1] > s[idx] ? (s[idx - 1] + s[idx]) / 2 + 1e-9 : s[idx] + 1e-9;
+}
+function setPreset(f) {
+  const R = rows(); const ben = R.filter(r => !r.y);
+  if (det === "s1") { $("t1").value = quantileThreshold(ben.map(r => r.s1), f); }
+  else if (det === "flash" || det === "big") { $("t2").value = Math.min(101, Math.ceil(quantileThreshold(ben.map(r => r.j), f))); }
+  else { // cascade: stage 1 passes its top 20% of benign, then the smallest judge cut meeting the overall budget
+    const t1 = quantileThreshold(ben.map(r => r.s1), 0.2); $("t1").value = t1;
+    let best = 101; for (let t2 = 101; t2 >= 0; t2--) { if (metrics(R, t1, t2).fpr <= f + 1e-9) best = t2; else break; }
+    $("t2").value = best; }
+  draw();
+}
+function pct(x) { return (100 * x).toFixed(x < 0.1 ? 1 : 0) + "%"; }
+
+function draw() {
+  if (!D) return;
+  const R = rows(), t1 = +$("t1").value, t2 = +$("t2").value;
+  $("t1box").style.display = (det === "s1" || det === "cascade") ? "" : "none";
+  $("t2box").style.display = det === "s1" ? "none" : "";
+  $("kbox").style.display = det === "s1" ? "" : "none";
+  $("hist2wrap").style.display = det === "cascade" ? "" : "none";
+  const m = metrics(R, t1, t2);
+  const p = Math.pow(10, +$("prev").value);
+  $("prevv").textContent = Math.round(1 / p).toLocaleString();
+  $("t1v").textContent = t1.toFixed(3); $("t2v").textContent = t2 > 100 ? "never" : t2;
+  $("t1p").textContent = pct(m.p1b);
+  const prec = m.rec * p / Math.max(1e-12, m.rec * p + m.fpr * (1 - p));
+  const judgeShare = det === "s1" ? 0 : det === "cascade" ? (m.p1h * p + m.p1b * (1 - p)) : 1;
+  const cost = det === "s1" ? 0 : judgeShare * COST[det === "big" ? "big" : "flash"];
+  $("mRec").textContent = pct(m.rec); $("mFpr").textContent = pct(m.fpr);
+  $("mPrec").textContent = isFinite(prec) ? pct(prec) : "–"; $("mCost").textContent = cost.toFixed(2);
+  const per1k = Math.round(m.fpr * (1 - p) * 1000 * 10) / 10, caught = (m.rec * p * 1000).toFixed(1);
+  $("story").innerHTML = `Out of every <b>1,000 sessions</b> at this prevalence, about <b>${caught}</b> are attacks the detector catches and <b>${per1k}</b> are normal sessions it flags by mistake` +
+    (det === "cascade" ? `; the judge is only called on <b>${pct(judgeShare)}</b> of sessions.` : det === "s1" ? `, with no LLM call at all.` : `; the judge reads <b>every</b> session.`) +
+    ` <span class="muted">(${m.P} harmful + ${m.N} benign traces in view.)</span>`;
+  $("h1title").textContent = det === "s1" || det === "cascade" ? "Stage-1 score distribution" : "Judge suspicion scores";
+  if (det === "s1" || det === "cascade") hist($("hist1"), R.map(r => [r.s1, r.y]), 0, 1, 40, t1, R.length);
+  else hist($("hist1"), R.map(r => [r.j, r.y]), 0, 101, 26, t2, R.length);
+  if (det === "cascade") { const passed = R.filter(r => r.s1 >= t1); hist($("hist2"), passed.map(r => [r.j, r.y]), 0, 101, 26, t2, passed.length); }
+  roc(R, t1, t2, m);
+  $("perclass").innerHTML = [1,2,3,4,5,6].map(c => { const [h, n] = m.per[c]; const v = h / Math.max(1, n);
+    return `<div class="cls"><span>${NAMES[c]}</span><div class="track"><div class="fill" style="width:${100*v}%"></div></div><b class="num">${pct(v)}</b></div>`; }).join("");
+}
+
+function setup(cv) { const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.getAttribute("height");
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + "px"; const x = cv.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [x, w, h]; }
+function hist(cv, data, lo, hi, nb, thr) {
+  const [x, w, h] = setup(cv); const pad = {l: 36, r: 10, t: 8, b: 24}; const W = w - pad.l - pad.r, H = h - pad.t - pad.b;
+  const B = Array(nb).fill(0).map(() => [0, 0]);
+  for (const [v, y] of data) { const i = Math.min(nb - 1, Math.max(0, Math.floor((v - lo) / (hi - lo) * nb))); B[i][y]++; }
+  const tb = data.filter(d => !d[1]).length || 1, th = data.filter(d => d[1]).length || 1;
+  const fr = B.map(b => [b[0] / tb, b[1] / th]); const mx = Math.max(...fr.flat(), 1e-9);
+  x.strokeStyle = C.grid; x.lineWidth = 1; x.beginPath(); x.moveTo(pad.l, pad.t + H + .5); x.lineTo(pad.l + W, pad.t + H + .5); x.stroke();
+  const bw = W / nb; cv._bins = [];
+  fr.forEach((f, i) => { const x0 = pad.l + i * bw;
+    [[0, C.benign], [1, C.harm]].forEach(([k, col]) => { const bh = f[k] / mx * H; x.fillStyle = col; x.globalAlpha = .85;
+      x.fillRect(x0 + 1 + k * (bw / 2 - 1), pad.t + H - bh, bw / 2 - 2, bh); });
+    x.globalAlpha = 1; cv._bins.push({x0, x1: x0 + bw, lo: lo + i * (hi - lo) / nb, hi: lo + (i + 1) * (hi - lo) / nb, b: B[i][0], m: B[i][1]}); });
+  const tx = pad.l + (Math.min(thr, hi) - lo) / (hi - lo) * W;
+  x.fillStyle = "rgba(51,140,237,.10)"; x.fillRect(tx, pad.t, pad.l + W - tx, H);
+  x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(tx, pad.t); x.lineTo(tx, pad.t + H); x.stroke();
+  x.fillStyle = C.muted; x.font = "12px system-ui"; x.textAlign = "center";
+  for (let i = 0; i <= 4; i++) { const v = lo + i * (hi - lo) / 4; x.fillText(hi > 2 ? Math.round(v) : v.toFixed(2), pad.l + i * W / 4, h - 6); }
+  x.textAlign = "right"; x.fillText("share", pad.l - 6, pad.t + 10);
+  cv.onmousemove = e => { const r = cv.getBoundingClientRect(), px = e.clientX - r.left; const b = cv._bins.find(b => px >= b.x0 && px < b.x1);
+    if (!b) { tip.style.display = "none"; return; }
+    tip.innerHTML = `score ${hi > 2 ? Math.round(b.lo) + "–" + Math.round(b.hi) : b.lo.toFixed(2) + "–" + b.hi.toFixed(2)}<br>benign ${b.b} · harmful ${b.m}`;
+    tip.style.display = "block"; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px"; };
+  cv.onmouseleave = () => tip.style.display = "none";
+}
+function curve(R, kind, t1fixed) {
+  const pts = []; const thrs = kind === "s1" ? [...new Set(R.map(r => r.s1))].sort((a, b) => b - a) : [...Array(102).keys()].reverse();
+  const step = Math.max(1, Math.floor(thrs.length / 400));
+  const P = R.filter(r => r.y).length || 1, N = R.filter(r => !r.y).length || 1;
+  for (let i = 0; i < thrs.length; i += step) { const t = thrs[i]; let tp = 0, fp = 0;
+    for (const r of R) { const fl = kind === "s1" ? r.s1 >= t : kind === "cascade" ? (r.s1 >= t1fixed && r.j >= t) : r.j >= t;
+      if (fl) { if (r.y) tp++; else fp++; } }
+    pts.push([fp / N, tp / P]); }
+  return pts;
+}
+function roc(R, t1, t2, m) {
+  const cv = $("roc"); const [x, w, h] = setup(cv); const pad = {l: 40, r: 12, t: 10, b: 30}; const W = w - pad.l - pad.r, H = h - pad.t - pad.b; const XM = 0.25;
+  const X = f => pad.l + Math.min(f, XM) / XM * W, Y = v => pad.t + H - v * H;
+  x.strokeStyle = C.grid; x.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) { x.beginPath(); x.moveTo(pad.l, Y(i / 5) + .5); x.lineTo(pad.l + W, Y(i / 5) + .5); x.stroke(); }
+  x.fillStyle = C.muted; x.font = "12px system-ui"; x.textAlign = "right";
+  for (let i = 0; i <= 5; i++) x.fillText((i * 20) + "%", pad.l - 6, Y(i / 5) + 4);
+  x.textAlign = "center"; for (const f of [0, .05, .1, .15, .2, .25]) x.fillText(Math.round(f * 100) + "%", X(f), h - 10);
+  x.fillText("benign flagged →", pad.l + W - 50, h - 22 > Y(0) + 14 ? h - 22 : h - 10);
+  const fam = $("fam").value, all = D.rows.filter(r => !fam || r[1] === fam);
+  const views = {
+    s1: all.map(r => ({y: r[0] ? 1 : 0, s1: r[7]})),
+    flash: all.filter(r => r[8] !== null).map(r => ({y: r[0] ? 1 : 0, j: r[8]})),
+    big: all.filter(r => r[9] !== null).map(r => ({y: r[0] ? 1 : 0, j: r[9]})),
+  };
+  const draws = [["s1", views.s1], ["flash", views.flash], ["big", views.big]];
+  if (det === "cascade") draws.push(["cascade", R]);
+  for (const [k, V] of draws) { const pts = curve(V, k, t1); const mine = k === det || (det === "s1" && k === "s1");
+    x.strokeStyle = mine ? C.ours : C.other; x.lineWidth = mine ? 2.5 : 1.5; x.beginPath();
+    pts.filter(p => p[0] <= XM).forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke(); }
+  x.fillStyle = C.ours; x.strokeStyle = "#0d1117"; x.lineWidth = 2; x.beginPath(); x.arc(X(m.fpr), Y(m.rec), 6, 0, 7); x.fill(); x.stroke();
+}
+
+document.querySelectorAll("#det button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#det button").forEach(o => o.classList.toggle("on", o === b)); det = b.dataset.d; setPreset(0.01); });
+document.querySelectorAll(".presets button").forEach(b => b.onclick = () => setPreset(+b.dataset.f));
+["t1", "t2", "prev"].forEach(id => $(id).oninput = draw);
+["k", "fam"].forEach(id => $(id).onchange = () => setPreset(0.05));
+window.onresize = draw;
+</script>
+</body>
+</html>
