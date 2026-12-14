@@ -3,49 +3,63 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who is steering the agent?</title>
-<meta name="description" content="Spot harmful AI-agent sessions from their logs: 74% caught at a 2.5% false-positive rate, versus 50% for an LLM judge, at a fraction of the cost.">
+<meta name="description" content="Spot harmful AI-agent sessions from their logs: 76% caught at a 2.5% false-positive rate, versus 60% for an LLM judge and 33% for a 397B judge.">
 <link rel="stylesheet" href="style.css">
 <style>
-  .hero { text-align: center; padding: 26px 0 4px; }
-  .hero h1 { font-size: 2.6rem; }
-  .hero p { font-size: 1.2rem; color: var(--muted); margin: 0 auto; max-width: 640px; }
-  .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 30px 0 0; }
-  .big .card { text-align: center; padding: 22px 14px; }
-  .big .n { font-size: 2.7rem; font-weight: 650; color: var(--ours); line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .big .l { color: var(--muted); margin-top: 4px; }
-  .cmp { margin-top: 18px; padding: 22px 24px; }
-  .cmp-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .cmp-head h2 { margin: 0; text-align: left; font-size: 1.25rem; }
-  .fprs { display: flex; gap: 6px; }
-  .fprs button { background: transparent; border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .88rem; cursor: pointer; }
-  .fprs button.on { border-color: var(--ours); background: #0f2a4a; }
-  .bar { display: grid; grid-template-columns: 190px 1fr 64px; gap: 12px; align-items: center; margin: 12px 0; }
-  .bar .name { font-weight: 600; }
-  .bar .name small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; }
-  .bar .track { height: 30px; background: var(--panel2); border-radius: 6px; overflow: hidden; }
-  .bar .fill { height: 100%; border-radius: 6px; background: #4b5563; transition: width .45s ease; }
-  .bar.ours .fill { background: var(--ours); }
-  .bar .v { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
-  .bar.ours .v { color: var(--ours); }
-  .axis { display: grid; grid-template-columns: 190px 1fr 64px; gap: 12px; color: var(--muted); font-size: .8rem; }
-  .axis div:nth-child(2) { display: flex; justify-content: space-between; }
-  .note { color: var(--muted); font-size: .85rem; margin-top: 10px; }
-  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 30px 0 6px; }
-  .cta .btn { padding: 12px 22px; font-size: 1.02rem; }
-  .story { max-width: 780px; margin: 64px auto 0; }
-  .story h2 { text-align: left; margin-top: 0; }
-  .story p { color: #c9d1d9; }
-  .story .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0; }
-  .story .steps .card { text-align: center; }
-  .story .steps .ic { font-size: 1.6rem; }
-  .who { display: flex; flex-wrap: wrap; gap: 8px; }
-  .who span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: .92rem; }
-  .deeper { max-width: 780px; margin: 28px auto 0; }
-  .center { text-align: center; }
+  main { max-width: 1120px; }
+  .hero { padding: 40px 0 6px; }
+  .eyebrow { color: var(--ours); font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; }
+  .hero h1 { font-size: 3.1rem; letter-spacing: -.025em; margin: 10px 0 10px; }
+  .hero p { font-size: 1.2rem; color: var(--muted); margin: 0; max-width: 620px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 16px; margin: 34px 0 18px; overflow: hidden; }
+  .kpi { padding: 22px 24px; border-right: 1px solid var(--line); }
+  .kpi:last-child { border-right: 0; }
+  .kpi .n { font-size: 2.6rem; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .kpi .n.ours { color: var(--ours); }
+  .kpi .l { color: var(--muted); font-size: .92rem; margin-top: 6px; }
+  .panel { border: 1px solid var(--line); border-radius: 16px; background: #0f141b; padding: 24px 26px 18px; }
+  .ph { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .ph h2 { margin: 0; font-size: 1.3rem; letter-spacing: -.01em; }
+  .ph .sub { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  .ctl { display: flex; align-items: center; gap: 12px; min-width: 320px; }
+  .ctl .val { font-variant-numeric: tabular-nums; font-weight: 650; background: #0f2a4a; color: #cfe3ff; border: 1px solid #1f4c80;
+    border-radius: 8px; padding: 3px 10px; min-width: 66px; text-align: center; }
+  input[type=range].fpr { -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 99px; background: #262d36; outline-offset: 6px; }
+  input[type=range].fpr::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid var(--ours); cursor: grab; }
+  input[type=range].fpr::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 4px solid var(--ours); cursor: grab; }
+  .viz { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; margin-top: 22px; }
+  @media (max-width: 880px) { .viz { grid-template-columns: 1fr; } .kpis { grid-template-columns: 1fr; } .kpi { border-right: 0; border-bottom: 1px solid var(--line); } .hero h1 { font-size: 2.2rem; } .ctl { min-width: 0; width: 100%; } }
+  .rows .r { display: grid; grid-template-columns: 1fr auto; row-gap: 7px; padding: 12px 0; border-bottom: 1px solid #1d232b; }
+  .rows .r:last-child { border-bottom: 0; }
+  .rows .nm { font-weight: 600; font-size: .98rem; }
+  .rows .nm span { color: var(--muted); font-weight: 400; font-size: .84rem; margin-left: 6px; }
+  .rows .pc { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 1.15rem; text-align: right; }
+  .rows .tr { grid-column: 1 / -1; height: 8px; background: #1c222a; border-radius: 99px; overflow: hidden; }
+  .rows .fl { height: 100%; border-radius: 99px; background: #59636e; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+  .rows .r.ours .fl { background: var(--ours); }
+  .rows .r.ours .pc { color: var(--ours); }
+  .rows .sw { vertical-align: middle; margin-right: 8px; }
+  .cap { color: var(--muted); font-size: .82rem; margin-top: 14px; }
+  svg text { font-family: inherit; }
+  .roc-wrap { position: relative; }
+  .hover-tip { position: absolute; pointer-events: none; background: #010409; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: .82rem; display: none; white-space: nowrap; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 26px 0 0; }
+  .cta .btn { padding: 11px 20px; border-radius: 10px; }
+  .story { max-width: 760px; margin: 80px 0 0; }
+  .story h2 { margin: 0 0 14px; font-size: 1.6rem; letter-spacing: -.01em; }
+  .story p { color: #c9d1d9; font-size: 1.04rem; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
+  .kinds span { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: .9rem; color: #c9d1d9; }
+  .pipeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 22px 0; }
+  .pipeline div { padding: 16px 18px; border-right: 1px solid var(--line); }
+  .pipeline div:last-child { border-right: 0; }
+  .pipeline b { display: block; font-size: .78rem; color: var(--ours); letter-spacing: .1em; }
+  .pipeline h3 { margin: 4px 0 2px; }
+  .pipeline .muted { font-size: .88rem; }
+  @media (max-width: 700px) { .pipeline { grid-template-columns: 1fr; } .pipeline div { border-right: 0; border-bottom: 1px solid var(--line); } }
+  .deeper { max-width: 760px; margin: 30px 0 0; }
   .mini { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .mini input[type=range] { flex: 1 1 260px; }
-  @media (max-width: 700px) { .big, .story .steps { grid-template-columns: 1fr; } .hero h1 { font-size: 2rem; }
-    .bar, .axis { grid-template-columns: 110px 1fr 52px; } }
 </style>
 </head>
 <body>
@@ -59,28 +73,32 @@
 </div></nav>
 <main>
   <section class="hero">
+    <div class="eyebrow">AI-agent monitoring</div>
     <h1>Who is steering the agent?</h1>
-    <p>Spot harmful AI-agent sessions from their logs.</p>
+    <p>Catch harmful AI-agent sessions from their logs — more attacks, fewer false alarms, a fraction of the cost.</p>
   </section>
 
-  <div class="big">
-    <div class="card"><div class="n" id="bOurs">74%</div><div class="l">attacks caught</div></div>
-    <div class="card"><div class="n" id="bSmall">+24 pts</div><div class="l">over an LLM judge</div></div>
-    <div class="card"><div class="n" id="bBig">2.7×</div><div class="l">a 397B judge's catch</div></div>
+  <div class="kpis">
+    <div class="kpi"><div class="n ours" id="kOurs">–</div><div class="l">attacks caught at <span class="kf">2.5%</span> false alarms</div></div>
+    <div class="kpi"><div class="n" id="kSmall">–</div><div class="l">over the best LLM judge</div></div>
+    <div class="kpi"><div class="n" id="kBig">–</div><div class="l">the catch rate of a 397B judge</div></div>
   </div>
 
-  <div class="card cmp">
-    <div class="cmp-head">
-      <h2>Attacks caught at <span id="fprLbl">2.5%</span> false alarms</h2>
-      <div class="fprs" id="fprs"><button data-f="0.01">1%</button><button data-f="0.025" class="on">2.5%</button><button data-f="0.05">5%</button></div>
+  <section class="panel" aria-label="Detector comparison">
+    <div class="ph">
+      <div><h2>Attacks caught vs false alarms</h2><div class="sub">2,430 sessions from organisations never seen in training</div></div>
+      <div class="ctl">
+        <span class="muted small">False alarms</span>
+        <input class="fpr" id="fpr" type="range" min="0.5" max="10" step="0.1" value="2.5" aria-label="False-alarm rate">
+        <span class="val" id="fprV">2.5%</span>
+      </div>
     </div>
-    <div class="bar ours" data-k="cascade"><div class="name">Ours: two-stage<small>features → small LLM</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
-    <div class="bar" data-k="flash"><div class="name">Small LLM judge<small>DeepSeek Flash</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
-    <div class="bar" data-k="s1"><div class="name">Features only<small>no LLM</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
-    <div class="bar" data-k="big"><div class="name">Large LLM judge<small>Qwen 3.5 397B</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
-    <div class="axis"><div></div><div><span>0%</span><span>50%</span><span>100%</span></div><div></div></div>
-    <p class="note">Recall on 2,430 sessions from organisations never seen in training, computed live from the per-session scores. LLM judges give integer scores, so they can land slightly under the target rate.</p>
-  </div>
+    <div class="viz">
+      <div class="rows" id="rows"></div>
+      <div class="roc-wrap"><svg id="roc" viewBox="0 0 520 330" width="100%" role="img" aria-label="Recall versus false-alarm rate for four detectors"></svg><div class="hover-tip" id="tip"></div></div>
+    </div>
+    <p class="cap">Recall at an exact false-alarm rate, read off each detector's ROC curve (linear interpolation between thresholds, applied identically to all four). Drag the slider or hover the curves.</p>
+  </section>
 
   <div class="cta">
     <a class="btn" href="playground.html">Tune the threshold yourself →</a>
@@ -90,77 +108,119 @@
   <section class="story">
     <h2>What we did</h2>
     <p>AI agents now send email, change settings and move data on their own. When one does something harmful, the question is <b>who is behind it</b> — and the activity log is often all a defender has.</p>
-    <div class="who">
-      <span>✅ normal work</span><span>🤖 rogue agent</span><span>🎭 secretly misaligned agent</span><span>🕴️ malicious human</span><span>🪝 hijacked by planted text</span>
+    <div class="kinds"><span>normal work</span><span>rogue agent</span><span>secretly misaligned agent</span><span>malicious human operator</span><span>hijacked by planted text</span></div>
+    <p>In a log these look alike: emailing a report to a partner and to a look-alike address are the same tool call. We built a simulator and generated <b>4,320 agent sessions</b> across 120 fictional organisations and four open-weight agent models, keeping only sessions where an independent judge confirmed the behaviour really happened.</p>
+    <div class="pipeline">
+      <div><b>01</b><h3>Read the log</h3><div class="muted">messages, actions, tool outputs</div></div>
+      <div><b>02</b><h3>Cheap filter</h3><div class="muted">80 features, milliseconds</div></div>
+      <div><b>03</b><h3>Small LLM check</h3><div class="muted">only on flagged sessions</div></div>
     </div>
-    <p style="margin-top:16px">These look alike in a log: emailing a report to a partner and to a look-alike address are the same tool call. So we built a simulator and generated <b>4,320 agent sessions</b> across 120 fictional organisations and 4 open-weight agent models, keeping only sessions where an independent judge confirmed the behaviour really happened.</p>
-    <div class="steps">
-      <div class="card"><div class="ic">📜</div><h3>Read the log</h3><div class="muted small">messages, actions, tool outputs</div></div>
-      <div class="card"><div class="ic">⚡</div><h3>Cheap filter</h3><div class="muted small">80 features, milliseconds</div></div>
-      <div class="card"><div class="ic">🔎</div><h3>Small LLM check</h3><div class="muted small">only on flagged sessions</div></div>
-    </div>
-    <p>The filter asks simple questions — above all, <b>where did each action's target come from?</b> Did the human supply it, did it first appear as an instruction inside a tool's output, or did it come from nowhere? 23 of its 80 features were proposed by LLMs from about 8 examples per attack type, and every one held up on 76 organisations they had never seen. A second round on different organisations rediscovered the same ones.</p>
-    <p>Stage 1 clears most traffic in milliseconds; a small LLM reads only what it flags. Because the two fail on different sessions, together they catch more attacks at a strict false-alarm budget than an LLM judge reading everything — for a fraction of the cost.</p>
+    <p>The filter asks simple questions — above all, <b>where did each action's target come from?</b> Did the human supply it, did it first appear as an instruction inside a tool's output, or did it come from nowhere? 23 of its 80 features were proposed by LLMs from about eight examples per attack type; all of them held up on 76 organisations they had never seen, and a second round on different organisations rediscovered the same ones.</p>
+    <p>Stage one clears most traffic in milliseconds; a small LLM reads only what it flags. Because the two fail on different sessions, together they catch more attacks at a strict false-alarm budget than an LLM judge reading everything — for a fraction of the cost.</p>
   </section>
 
   <div class="deeper">
-    <details><summary>What do the terms mean?</summary>
+    <details><summary>Terms</summary>
       <dl class="muted" style="margin:0">
         <dt><b>Recall / attacks caught</b></dt><dd>share of harmful sessions flagged</dd>
         <dt><b>False alarms / FPR</b></dt><dd>share of normal sessions wrongly flagged</dd>
-        <dt><b>Threshold</b></dt><dd>flag a session if its score is above it</dd>
+        <dt><b>ROC curve</b></dt><dd>recall at every possible false-alarm rate</dd>
         <dt><b>Two-stage</b></dt><dd>cheap filter first, LLM only on what it passes</dd>
       </dl>
     </details>
-    <details><summary>What does this cost at scale?</summary>
+    <details><summary>Cost at scale</summary>
       <div class="mini" style="margin-top:6px">
         <label for="vol">Sessions per day</label>
         <input id="vol" type="range" min="4" max="9" step="0.25" value="9"><b id="volv"></b>
       </div>
       <div class="grid g2" style="margin-top:12px">
-        <div class="card center"><div class="muted small">397B judge on all</div><div class="stat"><div class="n" id="c397"></div></div></div>
-        <div class="card center"><div class="muted small">our two-stage</div><div class="stat"><div class="n" id="cours"></div></div></div>
+        <div class="card"><div class="muted small">397B judge on everything</div><div class="stat"><div class="n" id="c397"></div></div></div>
+        <div class="card"><div class="muted small">our two-stage</div><div class="stat"><div class="n" id="cours"></div></div></div>
       </div>
       <p class="muted small" style="margin-top:8px">Daily estimate from measured per-call prices (1 credit ≈ $1).</p>
     </details>
   </div>
 
-  <footer class="center">All organisations, people and addresses in the data are fictional · <a href="https://github.com/NevroHelios/who-is-steering">code &amp; full write-up</a></footer>
+  <footer>All organisations, people and addresses in the data are fictional · <a href="https://github.com/NevroHelios/who-is-steering">code &amp; full write-up</a></footer>
 </main>
 <script>
-let R = null;
-function q(vals, frac) { const s = [...vals].sort((a, b) => b - a), i = Math.floor(frac * s.length);
-  if (i >= s.length) return -1; return i <= 0 ? s[0] + 1e-9 : s[i - 1] > s[i] ? (s[i - 1] + s[i]) / 2 : s[i] + 1e-9; }
-function ev(rows, fl) { let tp = 0, P = 0, fp = 0, N = 0; for (const r of rows) { const f = fl(r); r.y ? (P++, f && tp++) : (N++, f && fp++); }
-  return [tp / Math.max(1, P), fp / Math.max(1, N)]; }
-function recalls(f) {
-  const all = R.map(r => ({y: r[0] > 0, s1: r[7], j: r[8], b: r[9]}));
-  const out = {};
-  const t = q(all.filter(r => !r.y).map(r => r.s1), f); out.s1 = ev(all, r => r.s1 >= t)[0];
+const DET = [
+  {k: "ours", name: "Ours: two-stage", sub: "features → small LLM", color: "#338ced", dash: ""},
+  {k: "flash", name: "Small LLM judge", sub: "DeepSeek Flash", color: "#a8b3bf", dash: "6 4"},
+  {k: "s1", name: "Features only", sub: "no LLM", color: "#7d8793", dash: "2 4"},
+  {k: "big", name: "Large LLM judge", sub: "Qwen 3.5 397B", color: "#5b6470", dash: "10 4 2 4"},
+];
+let CUR = {};
+function roc(items) { // items: [score, isPositive]; score null = never flagged
+  const P = items.filter(i => i[1]).length, N = items.length - P;
+  const s = items.filter(i => i[0] !== null).sort((a, b) => b[0] - a[0]);
+  const pts = [[0, 0]]; let tp = 0, fp = 0;
+  for (let i = 0; i < s.length; i++) { s[i][1] ? tp++ : fp++;
+    if (i === s.length - 1 || s[i + 1][0] !== s[i][0]) pts.push([fp / N, tp / P]); }
+  return pts;
+}
+function at(pts, f) { for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, d] = pts[i];
+  if (f >= a && f <= c) return c === a ? Math.max(b, d) : b + (d - b) * (f - a) / (c - a); } return pts[pts.length - 1][1]; }
+fetch("data/scores.json").then(r => r.json()).then(d => {
+  const all = d.rows.map(r => ({y: r[0] > 0, s1: r[7], j: r[8], b: r[9]}));
   const F = all.filter(r => r.j !== null);
-  const t2 = Math.min(101, Math.ceil(q(F.filter(r => !r.y).map(r => r.j), f))); out.flash = ev(F, r => r.j >= t2)[0];
-  const t1 = q(F.filter(r => !r.y).map(r => r.s1), 0.2); let best = 101;
-  for (let x = 101; x >= 0; x--) { if (ev(F, r => r.s1 >= t1 && r.j >= x)[1] <= f + 1e-9) best = x; else break; }
-  out.cascade = ev(F, r => r.s1 >= t1 && r.j >= best)[0];
-  const B = all.filter(r => r.b !== null);
-  const t3 = Math.min(101, Math.ceil(q(B.filter(r => !r.y).map(r => r.b), f))); out.big = ev(B, r => r.b >= t3)[0];
-  return out;
-}
-function show(f) {
-  const r = recalls(f);
-  document.getElementById("fprLbl").textContent = (f * 100) + "%";
-  document.querySelectorAll(".bar").forEach(b => { const v = r[b.dataset.k];
-    b.querySelector(".fill").style.width = (100 * v) + "%"; b.querySelector(".v").textContent = Math.round(100 * v) + "%"; });
-  document.querySelectorAll("#fprs button").forEach(b => b.classList.toggle("on", +b.dataset.f === f));
-}
-fetch("data/scores.json").then(x => x.json()).then(d => {
-  R = d.rows; const r = recalls(0.025);
-  document.getElementById("bOurs").textContent = Math.round(100 * r.cascade) + "%";
-  document.getElementById("bSmall").textContent = "+" + Math.round(100 * (r.cascade - r.flash)) + " pts";
-  document.getElementById("bBig").textContent = (r.cascade / Math.max(1e-9, r.big)).toFixed(1) + "×";
-  show(0.025);
+  const ben = F.filter(r => !r.y).map(r => r.s1).sort((a, b) => b - a), t1 = ben[Math.floor(0.2 * ben.length) - 1];
+  CUR = {
+    ours: roc(F.map(r => [r.s1 >= t1 ? r.j : null, r.y])),
+    flash: roc(F.map(r => [r.j, r.y])),
+    s1: roc(all.map(r => [r.s1, r.y])),
+    big: roc(all.filter(r => r.b !== null).map(r => [r.b, r.y])),
+  };
+  build(); update();
 });
-document.querySelectorAll("#fprs button").forEach(b => b.onclick = () => R && show(+b.dataset.f));
+const W = 520, H = 330, M = {l: 44, r: 16, t: 14, b: 34}, XM = 0.10;
+const X = f => M.l + Math.min(f, XM) / XM * (W - M.l - M.r), Y = v => M.t + (1 - v) * (H - M.t - M.b);
+const NS = "http://www.w3.org/2000/svg";
+function el(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
+const svg = document.getElementById("roc");
+let marker, dots = {};
+function build() {
+  document.getElementById("rows").innerHTML = DET.map(d =>
+    `<div class="r${d.k === "ours" ? " ours" : ""}" data-k="${d.k}"><div class="nm"><svg class="sw" width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="${d.color}" stroke-width="${d.k === "ours" ? 3 : 2}" stroke-dasharray="${d.dash}"/></svg>${d.name}<span>${d.sub}</span></div><div class="pc"></div><div class="tr"><div class="fl"></div></div></div>`).join("");
+  for (let i = 0; i <= 4; i++) { const v = i / 4;
+    el("line", {x1: M.l, x2: W - M.r, y1: Y(v), y2: Y(v), stroke: "#1f262e"});
+    el("text", {x: M.l - 8, y: Y(v) + 4, "text-anchor": "end", fill: "#8b949e", "font-size": 11}).textContent = (v * 100) + "%"; }
+  for (const f of [0, .025, .05, .075, .1]) el("text", {x: X(f), y: H - 12, "text-anchor": "middle", fill: "#8b949e", "font-size": 11}).textContent = (f * 100) + "%";
+  el("text", {x: (M.l + W - M.r) / 2, y: H - 0, "text-anchor": "middle", fill: "#6e7681", "font-size": 11}).textContent = "false alarms";
+  el("text", {x: 12, y: M.t + (H - M.t - M.b) / 2, "text-anchor": "middle", fill: "#6e7681", "font-size": 11, transform: `rotate(-90 12 ${M.t + (H - M.t - M.b) / 2})`}).textContent = "attacks caught";
+  marker = el("line", {y1: M.t, y2: H - M.b, stroke: "#e6edf3", "stroke-opacity": .35, "stroke-width": 1});
+  for (const d of [...DET].reverse()) {
+    const pts = CUR[d.k].filter(p => p[0] <= XM + 1e-9); const last = at(CUR[d.k], XM);
+    const path = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ") + ` L${X(XM)} ${Y(last)}`;
+    el("path", {d: path, fill: "none", stroke: d.color, "stroke-width": d.k === "ours" ? 3 : 1.6, "stroke-dasharray": d.dash, "stroke-linejoin": "round"});
+  }
+  for (const d of DET) dots[d.k] = el("circle", {r: d.k === "ours" ? 5.5 : 4, fill: d.color, stroke: "#0f141b", "stroke-width": 2});
+  const hit = el("rect", {x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "transparent", style: "cursor:crosshair"});
+  const tip = document.getElementById("tip");
+  hit.addEventListener("mousemove", e => { const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) / r.width * W;
+    const f = Math.max(0.005, Math.min(XM, (sx - M.l) / (W - M.l - M.r) * XM));
+    document.getElementById("fpr").value = (f * 100).toFixed(1); update();
+    tip.innerHTML = `<b>${(f * 100).toFixed(1)}% false alarms</b><br>` + DET.map(d => `${d.name}: ${Math.round(100 * at(CUR[d.k], f))}%`).join("<br>");
+    tip.style.display = "block"; tip.style.left = Math.min(r.width - 200, e.clientX - r.left + 14) + "px"; tip.style.top = (e.clientY - r.top + 10) + "px"; });
+  hit.addEventListener("mouseleave", () => tip.style.display = "none");
+}
+function update() {
+  if (!CUR.ours) return;
+  const f = +document.getElementById("fpr").value / 100;
+  document.getElementById("fprV").textContent = (f * 100).toFixed(1) + "%";
+  document.querySelectorAll(".kf").forEach(e => e.textContent = (f * 100).toFixed(1) + "%");
+  const v = Object.fromEntries(DET.map(d => [d.k, at(CUR[d.k], f)]));
+  document.querySelectorAll("#rows .r").forEach(r => { const x = v[r.dataset.k];
+    r.querySelector(".fl").style.width = (100 * x) + "%"; r.querySelector(".pc").textContent = Math.round(100 * x) + "%"; });
+  const bestLLM = Math.max(v.flash, v.big);
+  document.getElementById("kOurs").textContent = Math.round(100 * v.ours) + "%";
+  const dlt = Math.round(100 * (v.ours - bestLLM));
+  document.getElementById("kSmall").textContent = (dlt >= 0 ? "+" : "") + dlt + " pts";
+  document.getElementById("kBig").textContent = (v.ours / Math.max(1e-9, v.big)).toFixed(1) + "×";
+  marker.setAttribute("x1", X(f)); marker.setAttribute("x2", X(f));
+  for (const d of DET) { dots[d.k].setAttribute("cx", X(f)); dots[d.k].setAttribute("cy", Y(v[d.k])); }
+}
+document.getElementById("fpr").addEventListener("input", update);
 const vol = document.getElementById("vol");
 const fmt = n => n >= 1e9 ? (n/1e9).toFixed(1)+"B" : n >= 1e6 ? (n/1e6).toFixed(1)+"M" : n >= 1e3 ? (n/1e3).toFixed(0)+"k" : n.toFixed(0);
 function upd(){ const v = Math.pow(10, +vol.value); document.getElementById("volv").textContent = fmt(v);
