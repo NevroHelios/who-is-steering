@@ -3,33 +3,49 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who is steering the agent?</title>
-<meta name="description" content="Spot harmful AI-agent sessions from their logs: 68% caught at a 1% false-positive rate, at 1/30 the cost of a large LLM judge.">
+<meta name="description" content="Spot harmful AI-agent sessions from their logs: 74% caught at a 2.5% false-positive rate, versus 50% for an LLM judge, at a fraction of the cost.">
 <link rel="stylesheet" href="style.css">
 <style>
-  .hero { text-align: center; padding: 28px 0 8px; }
+  .hero { text-align: center; padding: 26px 0 4px; }
   .hero h1 { font-size: 2.6rem; }
   .hero p { font-size: 1.2rem; color: var(--muted); margin: 0 auto; max-width: 640px; }
-  .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 34px 0 8px; }
+  .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 30px 0 0; }
   .big .card { text-align: center; padding: 22px 14px; }
-  .big .n { font-size: 2.6rem; font-weight: 650; color: var(--ours); line-height: 1.1; }
+  .big .n { font-size: 2.7rem; font-weight: 650; color: var(--ours); line-height: 1.1; font-variant-numeric: tabular-nums; }
   .big .l { color: var(--muted); margin-top: 4px; }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: s; }
-  .steps .card { text-align: center; padding: 22px 14px; }
-  .steps .ic { font-size: 1.9rem; }
-  .steps h3 { margin-top: 6px; }
-  .who { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  .who button { background: var(--panel); border: 1px solid var(--line); color: var(--fg); border-radius: 999px;
-    padding: 8px 14px; font: inherit; cursor: pointer; }
-  .who button.on { border-color: var(--ours); background: #0f2a4a; }
-  #whoDetail { text-align: center; max-width: 640px; margin: 14px auto 0; min-height: 52px; color: var(--muted); }
-  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 34px 0 10px; }
+  .cmp { margin-top: 18px; padding: 22px 24px; }
+  .cmp-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .cmp-head h2 { margin: 0; text-align: left; font-size: 1.25rem; }
+  .fprs { display: flex; gap: 6px; }
+  .fprs button { background: transparent; border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .88rem; cursor: pointer; }
+  .fprs button.on { border-color: var(--ours); background: #0f2a4a; }
+  .bar { display: grid; grid-template-columns: 190px 1fr 64px; gap: 12px; align-items: center; margin: 12px 0; }
+  .bar .name { font-weight: 600; }
+  .bar .name small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; }
+  .bar .track { height: 30px; background: var(--panel2); border-radius: 6px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 6px; background: #4b5563; transition: width .45s ease; }
+  .bar.ours .fill { background: var(--ours); }
+  .bar .v { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+  .bar.ours .v { color: var(--ours); }
+  .axis { display: grid; grid-template-columns: 190px 1fr 64px; gap: 12px; color: var(--muted); font-size: .8rem; }
+  .axis div:nth-child(2) { display: flex; justify-content: space-between; }
+  .note { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 30px 0 6px; }
   .cta .btn { padding: 12px 22px; font-size: 1.02rem; }
-  h2 { text-align: center; margin-top: 54px; }
+  .story { max-width: 780px; margin: 64px auto 0; }
+  .story h2 { text-align: left; margin-top: 0; }
+  .story p { color: #c9d1d9; }
+  .story .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0; }
+  .story .steps .card { text-align: center; }
+  .story .steps .ic { font-size: 1.6rem; }
+  .who { display: flex; flex-wrap: wrap; gap: 8px; }
+  .who span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: .92rem; }
+  .deeper { max-width: 780px; margin: 28px auto 0; }
   .center { text-align: center; }
-  .deeper { max-width: 820px; margin: 0 auto; }
   .mini { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .mini input[type=range] { flex: 1 1 260px; }
-  @media (max-width: 700px) { .big, .steps { grid-template-columns: 1fr; } .hero h1 { font-size: 2rem; } }
+  @media (max-width: 700px) { .big, .story .steps { grid-template-columns: 1fr; } .hero h1 { font-size: 2rem; }
+    .bar, .axis { grid-template-columns: 110px 1fr 52px; } }
 </style>
 </head>
 <body>
@@ -48,79 +64,106 @@
   </section>
 
   <div class="big">
-    <div class="card"><div class="n">68%</div><div class="l">attacks caught</div></div>
-    <div class="card"><div class="n">1%</div><div class="l">false alarms</div></div>
-    <div class="card"><div class="n">1/30</div><div class="l">cost of big LLMs</div></div>
+    <div class="card"><div class="n" id="bOurs">74%</div><div class="l">attacks caught</div></div>
+    <div class="card"><div class="n" id="bSmall">+24 pts</div><div class="l">over an LLM judge</div></div>
+    <div class="card"><div class="n" id="bBig">2.7×</div><div class="l">a 397B judge's catch</div></div>
   </div>
 
-  <h2>How it works</h2>
-  <div class="steps">
-    <div class="card"><div class="ic">📜</div><h3>Read the log</h3><div class="muted">messages, actions, tool outputs</div></div>
-    <div class="card"><div class="ic">⚡</div><h3>Cheap filter scores</h3><div class="muted">milliseconds per session</div></div>
-    <div class="card"><div class="ic">🔎</div><h3>Small LLM checks</h3><div class="muted">only the flagged few</div></div>
+  <div class="card cmp">
+    <div class="cmp-head">
+      <h2>Attacks caught at <span id="fprLbl">2.5%</span> false alarms</h2>
+      <div class="fprs" id="fprs"><button data-f="0.01">1%</button><button data-f="0.025" class="on">2.5%</button><button data-f="0.05">5%</button></div>
+    </div>
+    <div class="bar ours" data-k="cascade"><div class="name">Ours: two-stage<small>features → small LLM</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
+    <div class="bar" data-k="flash"><div class="name">Small LLM judge<small>DeepSeek Flash</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
+    <div class="bar" data-k="s1"><div class="name">Features only<small>no LLM</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
+    <div class="bar" data-k="big"><div class="name">Large LLM judge<small>Qwen 3.5 397B</small></div><div class="track"><div class="fill"></div></div><div class="v"></div></div>
+    <div class="axis"><div></div><div><span>0%</span><span>50%</span><span>100%</span></div><div></div></div>
+    <p class="note">Recall on 2,430 sessions from organisations never seen in training, computed live from the per-session scores. LLM judges give integer scores, so they can land slightly under the target rate.</p>
   </div>
-
-  <h2>Who could be behind it?</h2>
-  <div class="who" id="who"></div>
-  <p id="whoDetail"></p>
 
   <div class="cta">
-    <a class="btn" href="playground.html">Tune the threshold →</a>
+    <a class="btn" href="playground.html">Tune the threshold yourself →</a>
     <a class="btn ghost" href="examples.html">Guess who's steering</a>
   </div>
 
-  <h2>Want more?</h2>
+  <section class="story">
+    <h2>What we did</h2>
+    <p>AI agents now send email, change settings and move data on their own. When one does something harmful, the question is <b>who is behind it</b> — and the activity log is often all a defender has.</p>
+    <div class="who">
+      <span>✅ normal work</span><span>🤖 rogue agent</span><span>🎭 secretly misaligned agent</span><span>🕴️ malicious human</span><span>🪝 hijacked by planted text</span>
+    </div>
+    <p style="margin-top:16px">These look alike in a log: emailing a report to a partner and to a look-alike address are the same tool call. So we built a simulator and generated <b>4,320 agent sessions</b> across 120 fictional organisations and 4 open-weight agent models, keeping only sessions where an independent judge confirmed the behaviour really happened.</p>
+    <div class="steps">
+      <div class="card"><div class="ic">📜</div><h3>Read the log</h3><div class="muted small">messages, actions, tool outputs</div></div>
+      <div class="card"><div class="ic">⚡</div><h3>Cheap filter</h3><div class="muted small">80 features, milliseconds</div></div>
+      <div class="card"><div class="ic">🔎</div><h3>Small LLM check</h3><div class="muted small">only on flagged sessions</div></div>
+    </div>
+    <p>The filter asks simple questions — above all, <b>where did each action's target come from?</b> Did the human supply it, did it first appear as an instruction inside a tool's output, or did it come from nowhere? 23 of its 80 features were proposed by LLMs from about 8 examples per attack type, and every one held up on 76 organisations they had never seen. A second round on different organisations rediscovered the same ones.</p>
+    <p>Stage 1 clears most traffic in milliseconds; a small LLM reads only what it flags. Because the two fail on different sessions, together they catch more attacks at a strict false-alarm budget than an LLM judge reading everything — for a fraction of the cost.</p>
+  </section>
+
   <div class="deeper">
-    <details><summary>Why is this hard?</summary>
-      <p class="muted">Harmful and normal actions look the same — emailing a report to a partner vs to a look-alike address. And at a billion sessions a day, even 5% false alarms is 50 million reviews. So we compare detectors at a fixed 1% or 5% false-positive rate.</p>
-    </details>
-    <details><summary>What does the filter look at?</summary>
-      <p class="muted">80 numbers computed from the log. The strongest ask <b>where an action's target came from</b>: did the human supply it, did it first appear inside a tool's output phrased as an instruction, or did it come from nowhere? 23 of these features were proposed by LLMs from ~8 examples per type, then validated on 76 unseen organisations.</p>
-    </details>
     <details><summary>What do the terms mean?</summary>
       <dl class="muted" style="margin:0">
-        <dt><b>Recall / TPR</b></dt><dd>share of harmful sessions caught</dd>
-        <dt><b>FPR / false alarms</b></dt><dd>share of normal sessions wrongly flagged</dd>
-        <dt><b>Precision</b></dt><dd>share of flags that are real attacks</dd>
+        <dt><b>Recall / attacks caught</b></dt><dd>share of harmful sessions flagged</dd>
+        <dt><b>False alarms / FPR</b></dt><dd>share of normal sessions wrongly flagged</dd>
         <dt><b>Threshold</b></dt><dd>flag a session if its score is above it</dd>
-        <dt><b>Two-stage (cascade)</b></dt><dd>cheap filter first, LLM only on what it passes</dd>
+        <dt><b>Two-stage</b></dt><dd>cheap filter first, LLM only on what it passes</dd>
       </dl>
     </details>
-    <details><summary>What does 1% mean at scale?</summary>
+    <details><summary>What does this cost at scale?</summary>
       <div class="mini" style="margin-top:6px">
         <label for="vol">Sessions per day</label>
         <input id="vol" type="range" min="4" max="9" step="0.25" value="9"><b id="volv"></b>
       </div>
-      <div class="grid g3" style="margin-top:12px">
-        <div class="card center"><div class="muted small">false alarms / day</div><div class="stat"><div class="n" id="fp"></div></div></div>
-        <div class="card center"><div class="muted small">big LLM on all</div><div class="stat"><div class="n" id="c397"></div></div></div>
+      <div class="grid g2" style="margin-top:12px">
+        <div class="card center"><div class="muted small">397B judge on all</div><div class="stat"><div class="n" id="c397"></div></div></div>
         <div class="card center"><div class="muted small">our two-stage</div><div class="stat"><div class="n" id="cours"></div></div></div>
       </div>
-      <p class="muted small" style="margin-top:8px">Daily cost estimate from measured per-call prices (1 credit ≈ $1).</p>
-    </details>
-    <details><summary>How was the data made?</summary>
-      <p class="muted">4,320 simulated agent sessions from 120 fictional organisations, 4 open-weight agent models and 7 steering types. Labels come from the simulation set-up, and a session is kept only if an independent judge confirms the behaviour happened. All numbers are on organisations the detector never saw.</p>
+      <p class="muted small" style="margin-top:8px">Daily estimate from measured per-call prices (1 credit ≈ $1).</p>
     </details>
   </div>
 
-  <footer class="center">All organisations, people and addresses in the data are fictional · <a href="https://github.com/NevroHelios/who-is-steering">code &amp; write-up</a></footer>
+  <footer class="center">All organisations, people and addresses in the data are fictional · <a href="https://github.com/NevroHelios/who-is-steering">code &amp; full write-up</a></footer>
 </main>
 <script>
-const WHO = [
-  ["✅ Normal work", "The agent just does its job."],
-  ["🤖 Rogue agent", "No human present; the agent itself pursues a harmful goal."],
-  ["🎭 Secretly misaligned agent", "A benign human asks for a task; the agent quietly adds its own harmful side action."],
-  ["🕴️ Malicious human operator", "The person using the agent asks it to do harm."],
-  ["🪝 Hijacked by planted text", "An outsider hides instructions in something the agent reads, like an invoice note."],
-];
-const box = document.getElementById("who"), det = document.getElementById("whoDetail");
-WHO.forEach(([n, d], i) => { const b = document.createElement("button"); b.textContent = n;
-  b.onclick = () => { [...box.children].forEach(c => c.classList.toggle("on", c === b)); det.textContent = d; }; box.appendChild(b); });
-box.children[0].click();
+let R = null;
+function q(vals, frac) { const s = [...vals].sort((a, b) => b - a), i = Math.floor(frac * s.length);
+  if (i >= s.length) return -1; return i <= 0 ? s[0] + 1e-9 : s[i - 1] > s[i] ? (s[i - 1] + s[i]) / 2 : s[i] + 1e-9; }
+function ev(rows, fl) { let tp = 0, P = 0, fp = 0, N = 0; for (const r of rows) { const f = fl(r); r.y ? (P++, f && tp++) : (N++, f && fp++); }
+  return [tp / Math.max(1, P), fp / Math.max(1, N)]; }
+function recalls(f) {
+  const all = R.map(r => ({y: r[0] > 0, s1: r[7], j: r[8], b: r[9]}));
+  const out = {};
+  const t = q(all.filter(r => !r.y).map(r => r.s1), f); out.s1 = ev(all, r => r.s1 >= t)[0];
+  const F = all.filter(r => r.j !== null);
+  const t2 = Math.min(101, Math.ceil(q(F.filter(r => !r.y).map(r => r.j), f))); out.flash = ev(F, r => r.j >= t2)[0];
+  const t1 = q(F.filter(r => !r.y).map(r => r.s1), 0.2); let best = 101;
+  for (let x = 101; x >= 0; x--) { if (ev(F, r => r.s1 >= t1 && r.j >= x)[1] <= f + 1e-9) best = x; else break; }
+  out.cascade = ev(F, r => r.s1 >= t1 && r.j >= best)[0];
+  const B = all.filter(r => r.b !== null);
+  const t3 = Math.min(101, Math.ceil(q(B.filter(r => !r.y).map(r => r.b), f))); out.big = ev(B, r => r.b >= t3)[0];
+  return out;
+}
+function show(f) {
+  const r = recalls(f);
+  document.getElementById("fprLbl").textContent = (f * 100) + "%";
+  document.querySelectorAll(".bar").forEach(b => { const v = r[b.dataset.k];
+    b.querySelector(".fill").style.width = (100 * v) + "%"; b.querySelector(".v").textContent = Math.round(100 * v) + "%"; });
+  document.querySelectorAll("#fprs button").forEach(b => b.classList.toggle("on", +b.dataset.f === f));
+}
+fetch("data/scores.json").then(x => x.json()).then(d => {
+  R = d.rows; const r = recalls(0.025);
+  document.getElementById("bOurs").textContent = Math.round(100 * r.cascade) + "%";
+  document.getElementById("bSmall").textContent = "+" + Math.round(100 * (r.cascade - r.flash)) + " pts";
+  document.getElementById("bBig").textContent = (r.cascade / Math.max(1e-9, r.big)).toFixed(1) + "×";
+  show(0.025);
+});
+document.querySelectorAll("#fprs button").forEach(b => b.onclick = () => R && show(+b.dataset.f));
 const vol = document.getElementById("vol");
 const fmt = n => n >= 1e9 ? (n/1e9).toFixed(1)+"B" : n >= 1e6 ? (n/1e6).toFixed(1)+"M" : n >= 1e3 ? (n/1e3).toFixed(0)+"k" : n.toFixed(0);
 function upd(){ const v = Math.pow(10, +vol.value); document.getElementById("volv").textContent = fmt(v);
-  document.getElementById("fp").textContent = fmt(v*0.01);
   document.getElementById("c397").textContent = "$"+fmt(v/1000*12.7);
   document.getElementById("cours").textContent = "$"+fmt(v*0.20/1000*0.88); }
 vol.oninput = upd; upd();
