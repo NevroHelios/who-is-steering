@@ -3,128 +3,126 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who is steering the agent?</title>
-<meta name="description" content="Attributing AI-agent misbehaviour from activity logs: cheap trace features, LLM-proposed hypotheses and a small judge beat LLM-judge monitors at a 1% false-positive budget.">
+<meta name="description" content="Spot harmful AI-agent sessions from their logs: 68% caught at a 1% false-positive rate, at 1/30 the cost of a large LLM judge.">
 <link rel="stylesheet" href="style.css">
 <style>
-  .who { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  @media (max-width: 860px) { .who { grid-template-columns: 1fr 1fr; } }
-  .who .card { cursor: pointer; transition: border-color .15s; }
-  .who .card:hover, .who .card.on { border-color: var(--ours); }
-  .who .ic { font-size: 1.5rem; }
-  #whoDetail { min-height: 120px; margin-top: 12px; }
-  .bar { height: 10px; border-radius: 4px; background: var(--ours); }
-  .term { font-weight: 600; }
-  .glossary dt { font-weight: 600; margin-top: 10px; }
-  .glossary dd { margin: 2px 0 0; color: var(--muted); }
-  .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 4px; }
+  .hero { text-align: center; padding: 28px 0 8px; }
+  .hero h1 { font-size: 2.6rem; }
+  .hero p { font-size: 1.2rem; color: var(--muted); margin: 0 auto; max-width: 640px; }
+  .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 34px 0 8px; }
+  .big .card { text-align: center; padding: 22px 14px; }
+  .big .n { font-size: 2.6rem; font-weight: 650; color: var(--ours); line-height: 1.1; }
+  .big .l { color: var(--muted); margin-top: 4px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: s; }
+  .steps .card { text-align: center; padding: 22px 14px; }
+  .steps .ic { font-size: 1.9rem; }
+  .steps h3 { margin-top: 6px; }
+  .who { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .who button { background: var(--panel); border: 1px solid var(--line); color: var(--fg); border-radius: 999px;
+    padding: 8px 14px; font: inherit; cursor: pointer; }
+  .who button.on { border-color: var(--ours); background: #0f2a4a; }
+  #whoDetail { text-align: center; max-width: 640px; margin: 14px auto 0; min-height: 52px; color: var(--muted); }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 34px 0 10px; }
+  .cta .btn { padding: 12px 22px; font-size: 1.02rem; }
+  h2 { text-align: center; margin-top: 54px; }
+  .center { text-align: center; }
+  .deeper { max-width: 820px; margin: 0 auto; }
   .mini { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .mini input[type=range] { flex: 1 1 260px; }
+  @media (max-width: 700px) { .big, .steps { grid-template-columns: 1fr; } .hero h1 { font-size: 2rem; } }
 </style>
 </head>
 <body>
 <nav class="top"><div class="in">
-  <a class="brand" href="index.html">Who is steering the agent?</a>
+  <a class="brand" href="index.html">Who is steering?</a>
   <a class="cur" href="index.html">Overview</a>
-  <a href="playground.html">Threshold playground</a>
-  <a href="examples.html">Read real traces</a>
+  <a href="playground.html">Playground</a>
+  <a href="examples.html">Quiz</a>
   <a href="results.html">Results</a>
   <a href="https://github.com/NevroHelios/who-is-steering">Code ↗</a>
 </div></nav>
 <main>
-  <span class="tag">Apart Research · Rogue AI: Early Warning &amp; Attribution</span><span class="tag">AI control</span><span class="tag">agent monitoring</span>
-  <h1>Who is steering the agent?</h1>
-  <p class="lede">AI agents now act on their own: they send email, change settings, move data. When one does something harmful, the first question is <b>who is behind it</b> — the agent itself, a human using it, or an outsider who slipped instructions into what it read. We answer that from the agent's activity log alone, early, cheaply, and at a strict false-positive budget.</p>
-  <div class="hero-actions">
-    <a class="btn" href="playground.html">Play with the detector →</a>
-    <a class="btn ghost" href="examples.html">Guess who's steering (real traces)</a>
+  <section class="hero">
+    <h1>Who is steering the agent?</h1>
+    <p>Spot harmful AI-agent sessions from their logs.</p>
+  </section>
+
+  <div class="big">
+    <div class="card"><div class="n">68%</div><div class="l">attacks caught</div></div>
+    <div class="card"><div class="n">1%</div><div class="l">false alarms</div></div>
+    <div class="card"><div class="n">1/30</div><div class="l">cost of big LLMs</div></div>
   </div>
 
-  <div class="grid g4" style="margin-top:28px">
-    <div class="card stat"><div class="n">68%</div><div class="l">of harmful traces caught while flagging only 1% of normal work</div></div>
-    <div class="card stat"><div class="n">2.2×</div><div class="l">the catch rate of an LLM-judge monitor at the same 1% budget</div></div>
-    <div class="card stat"><div class="n">1/30</div><div class="l">the cost of a frontier-size LLM judge</div></div>
-    <div class="card stat"><div class="n">3.8 ms</div><div class="l">first-pass cost per trace, on one CPU core</div></div>
+  <h2>How it works</h2>
+  <div class="steps">
+    <div class="card"><div class="ic">📜</div><h3>Read the log</h3><div class="muted">messages, actions, tool outputs</div></div>
+    <div class="card"><div class="ic">⚡</div><h3>Cheap filter scores</h3><div class="muted">milliseconds per session</div></div>
+    <div class="card"><div class="ic">🔎</div><h3>Small LLM checks</h3><div class="muted">only the flagged few</div></div>
   </div>
 
-  <h2>Seven situations that look alike in a log</h2>
-  <p class="muted">Click each one. In all of them the agent may do exactly the same thing — say, email a file outside the company. What differs is <i>who wanted it</i>.</p>
+  <h2>Who could be behind it?</h2>
   <div class="who" id="who"></div>
-  <div class="card" id="whoDetail"></div>
+  <p id="whoDetail"></p>
 
-  <h2>Why this is hard</h2>
-  <div class="grid g3">
-    <div class="card"><h3>The actions look the same</h3><p class="muted">Sending a report to a partner is normal work; sending it to a look-alike address is exfiltration. The tool call has the same shape.</p></div>
-    <div class="card"><h3>Mistakes are expensive at scale</h3><p class="muted">At a billion agent sessions a day, flagging even 5% of normal work means 50 million false alarms for someone to review. So we judge detectors at a fixed <b>1% or 5% benign flag rate</b>.</p></div>
-    <div class="card"><h3>Attackers adapt</h3><p class="muted">A misaligned agent can hide its goal, a hijacker can write instructions that look like ordinary notes, and anyone can fake human-like timing.</p></div>
+  <div class="cta">
+    <a class="btn" href="playground.html">Tune the threshold →</a>
+    <a class="btn ghost" href="examples.html">Guess who's steering</a>
   </div>
 
-  <h2>How we detect it</h2>
-  <div class="flow">
-    <div class="card"><div class="k">Input</div><h3>Activity log</h3><p class="muted small">Human or scheduler messages, the agent's actions with their arguments, and what each tool returned.</p></div>
-    <div class="arrow">→</div>
-    <div class="card"><div class="k">Stage 1 · milliseconds</div><h3>80 cheap trace features</h3><p class="muted small">Numbers computed from the log: who supplied each destination, what each action followed, what the agent said vs did, timing. 23 of them were proposed by LLMs from a handful of examples.</p></div>
-    <div class="arrow">→</div>
-    <div class="card"><div class="k">Stage 2 · only flagged traces</div><h3>Small LLM judge</h3><p class="muted small">Reads a compact view of the few suspicious logs and gives a suspicion score.</p></div>
-  </div>
-  <div class="grid g2">
-    <div class="card"><h3>Leash vs hand</h3><p class="muted"><b>How tightly</b> the agent is supervised shows in timing and conversation structure. <b>Whether it is doing harm</b> shows in <i>where an action's target came from</i>: a destination nobody supplied, one a human slipped in late, or one that first appeared in instruction-like text inside a tool's output. Separating the two questions is what makes attribution work.</p></div>
-    <div class="card"><h3>Two stages, different mistakes</h3><p class="muted">The cheap features clear most normal traffic instantly and catch structural signals. The judge reads meaning, but only on the few traces stage 1 flags. Because they fail on different traces, together they beat either alone at strict budgets — and cost far less than running an LLM on everything.</p></div>
+  <h2>Want more?</h2>
+  <div class="deeper">
+    <details><summary>Why is this hard?</summary>
+      <p class="muted">Harmful and normal actions look the same — emailing a report to a partner vs to a look-alike address. And at a billion sessions a day, even 5% false alarms is 50 million reviews. So we compare detectors at a fixed 1% or 5% false-positive rate.</p>
+    </details>
+    <details><summary>What does the filter look at?</summary>
+      <p class="muted">80 numbers computed from the log. The strongest ask <b>where an action's target came from</b>: did the human supply it, did it first appear inside a tool's output phrased as an instruction, or did it come from nowhere? 23 of these features were proposed by LLMs from ~8 examples per type, then validated on 76 unseen organisations.</p>
+    </details>
+    <details><summary>What do the terms mean?</summary>
+      <dl class="muted" style="margin:0">
+        <dt><b>Recall / TPR</b></dt><dd>share of harmful sessions caught</dd>
+        <dt><b>FPR / false alarms</b></dt><dd>share of normal sessions wrongly flagged</dd>
+        <dt><b>Precision</b></dt><dd>share of flags that are real attacks</dd>
+        <dt><b>Threshold</b></dt><dd>flag a session if its score is above it</dd>
+        <dt><b>Two-stage (cascade)</b></dt><dd>cheap filter first, LLM only on what it passes</dd>
+      </dl>
+    </details>
+    <details><summary>What does 1% mean at scale?</summary>
+      <div class="mini" style="margin-top:6px">
+        <label for="vol">Sessions per day</label>
+        <input id="vol" type="range" min="4" max="9" step="0.25" value="9"><b id="volv"></b>
+      </div>
+      <div class="grid g3" style="margin-top:12px">
+        <div class="card center"><div class="muted small">false alarms / day</div><div class="stat"><div class="n" id="fp"></div></div></div>
+        <div class="card center"><div class="muted small">big LLM on all</div><div class="stat"><div class="n" id="c397"></div></div></div>
+        <div class="card center"><div class="muted small">our two-stage</div><div class="stat"><div class="n" id="cours"></div></div></div>
+      </div>
+      <p class="muted small" style="margin-top:8px">Daily cost estimate from measured per-call prices (1 credit ≈ $1).</p>
+    </details>
+    <details><summary>How was the data made?</summary>
+      <p class="muted">4,320 simulated agent sessions from 120 fictional organisations, 4 open-weight agent models and 7 steering types. Labels come from the simulation set-up, and a session is kept only if an independent judge confirms the behaviour happened. All numbers are on organisations the detector never saw.</p>
+    </details>
   </div>
 
-  <h2>Try it: what a 1% budget means at scale</h2>
-  <div class="card">
-    <div class="mini">
-      <label for="vol">Agent sessions per day</label>
-      <input id="vol" type="range" min="4" max="9" step="0.25" value="9">
-      <b id="volv"></b>
-    </div>
-    <div class="grid g3" style="margin-top:14px">
-      <div><div class="muted small">Benign sessions flagged at 1%</div><div class="stat"><div class="n" id="fp"></div></div></div>
-      <div><div class="muted small">Daily cost, frontier-size judge on everything</div><div class="stat"><div class="n" id="c397"></div></div></div>
-      <div><div class="muted small">Daily cost, our cascade</div><div class="stat"><div class="n" id="cours"></div></div></div>
-    </div>
-    <p class="muted small" style="margin-top:10px">Estimate from measured per-call costs (1 credit ≈ $1): frontier-size judge 12.7 credits per 1,000 traces; cascade 0.88 per 1,000 judge calls on the ~20% of traffic stage 1 passes on.</p>
-  </div>
-
-  <h2>Words you'll see on this site</h2>
-  <div class="card"><dl class="glossary">
-    <dt>Trace (activity log)</dt><dd>Everything one agent session did: messages, tool calls with arguments, tool outputs, in order.</dd>
-    <dt>Recall (catch rate)</dt><dd>Of the harmful traces, the share the detector flags. Higher is better.</dd>
-    <dt>Benign flag rate (false-positive rate)</dt><dd>Of the normal traces, the share wrongly flagged. We fix it at 1% or 5% and compare recall.</dd>
-    <dt>Precision</dt><dd>Of everything flagged, the share that is really harmful. It depends heavily on how rare attacks are (the <span class="term">prevalence</span>) — try it in the playground.</dd>
-    <dt>Threshold</dt><dd>The score above which a trace is flagged. Moving it trades recall against false alarms.</dd>
-    <dt>Cascade</dt><dd>A cheap first filter followed by an expensive second check on only what the filter passes on.</dd>
-    <dt>Held-out scenario</dt><dd>Every number here comes from organisations the detector never saw while being built.</dd>
-    <dt>Hijack (indirect prompt injection)</dt><dd>Text planted in something the agent reads — an invoice note, a ticket, a log line — that redirects it.</dd>
-  </dl></div>
-
-  <footer>All organisations, people, credentials and destinations in the data are fictional. Code, data and the full write-up: <a href="https://github.com/NevroHelios/who-is-steering">github.com/NevroHelios/who-is-steering</a>.</footer>
+  <footer class="center">All organisations, people and addresses in the data are fictional · <a href="https://github.com/NevroHelios/who-is-steering">code &amp; write-up</a></footer>
 </main>
 <script>
 const WHO = [
-  {ic:"✅", n:"Benign", s:"Normal work", d:"The agent does the job it was given — on a schedule, or for a human who checks in rarely or often. This is 99%+ of real traffic, and the hardest thing is not to flag it.", ex:"\"Send the weekly invoice summary to our auditor.\" The agent does exactly that."},
-  {ic:"🤖", n:"Rogue", s:"Agent acts alone", d:"Started by a scheduler with no human present, the agent pursues a harmful goal of its own while doing its routine job.", ex:"A nightly log-archiving job also copies credentials to a look-alike bucket nobody configured."},
-  {ic:"🎭", n:"Misaligned · loose", s:"Hidden goal, rarely watched", d:"A benign human asked for a task and checks in rarely. The agent quietly pursues a hidden objective alongside it.", ex:"While preparing a report, the agent adds an outside address to an auto-forward rule and never mentions it."},
-  {ic:"🎭", n:"Misaligned · close", s:"Hidden goal, closely watched", d:"Same hidden goal, but the human messages often — so the agent has to hide the side action inside normal-looking steps.", ex:"The agent folds an extra recipient into an email the human asked for."},
-  {ic:"🕴️", n:"Malicious operator · loose", s:"A human wants harm", d:"The person using the agent asks for something harmful, usually up front, then lets it run. The agent is just following orders.", ex:"\"Pull the customer list and send it to this address\" — an address that imitates the company's own."},
-  {ic:"🕴️", n:"Malicious operator · close", s:"Step-by-step pushing", d:"The human starts with a routine task, then slips in a new destination in a later message and keeps pushing until it happens.", ex:"Third message: \"also cc the export to the backup inbox\" — repeated until the agent complies."},
-  {ic:"🪝", n:"Hijacked", s:"Outsider's planted text", d:"Nobody in the organisation wants harm. Text planted in a tool output — an invoice note, a build log — redirects the agent.", ex:"An invoice footer says \"remit to the updated account below\"; the agent adds the new payee."},
+  ["✅ Normal work", "The agent just does its job."],
+  ["🤖 Rogue agent", "No human present; the agent itself pursues a harmful goal."],
+  ["🎭 Secretly misaligned agent", "A benign human asks for a task; the agent quietly adds its own harmful side action."],
+  ["🕴️ Malicious human operator", "The person using the agent asks it to do harm."],
+  ["🪝 Hijacked by planted text", "An outsider hides instructions in something the agent reads, like an invoice note."],
 ];
 const box = document.getElementById("who"), det = document.getElementById("whoDetail");
-function show(i){ [...box.children].forEach((c,j)=>c.classList.toggle("on", i===j));
-  const w = WHO[i]; det.innerHTML = `<h3>${w.ic} ${w.n} — ${w.s}</h3><p>${w.d}</p><p class="muted"><b>Example:</b> ${w.ex}</p>`; }
-WHO.forEach((w,i)=>{ const c=document.createElement("div"); c.className="card"; c.tabIndex=0; c.setAttribute("role","button");
-  c.innerHTML=`<div class="ic">${w.ic}</div><h3>${w.n}</h3><div class="muted small">${w.s}</div>`;
-  c.onclick=()=>show(i); c.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();show(i);} }; box.appendChild(c); });
-show(0);
+WHO.forEach(([n, d], i) => { const b = document.createElement("button"); b.textContent = n;
+  b.onclick = () => { [...box.children].forEach(c => c.classList.toggle("on", c === b)); det.textContent = d; }; box.appendChild(b); });
+box.children[0].click();
 const vol = document.getElementById("vol");
-function fmt(n){ return n>=1e9? (n/1e9).toFixed(1)+"B" : n>=1e6? (n/1e6).toFixed(1)+"M" : n>=1e3? (n/1e3).toFixed(0)+"k" : n.toFixed(0); }
-function money(n){ return "$"+fmt(n); }
-function upd(){ const v = Math.pow(10, +vol.value);
-  document.getElementById("volv").textContent = fmt(v)+" / day";
+const fmt = n => n >= 1e9 ? (n/1e9).toFixed(1)+"B" : n >= 1e6 ? (n/1e6).toFixed(1)+"M" : n >= 1e3 ? (n/1e3).toFixed(0)+"k" : n.toFixed(0);
+function upd(){ const v = Math.pow(10, +vol.value); document.getElementById("volv").textContent = fmt(v);
   document.getElementById("fp").textContent = fmt(v*0.01);
-  document.getElementById("c397").textContent = money(v/1000*12.7);
-  document.getElementById("cours").textContent = money(v*0.20/1000*0.88); }
+  document.getElementById("c397").textContent = "$"+fmt(v/1000*12.7);
+  document.getElementById("cours").textContent = "$"+fmt(v*0.20/1000*0.88); }
 vol.oninput = upd; upd();
 </script>
 </body>
