@@ -161,7 +161,8 @@ function qThr(vals, frac) { const s = [...vals].sort((a, b) => b - a), i = Math.
 function setPreset(f) {
   const R = rows(), ben = R.filter(r => !r.y);
   if (det === "s1") $("t1").value = qThr(ben.map(r => r.s1), f);
-  else if (det !== "cascade") $("t2").value = Math.min(101, Math.ceil(qThr(ben.map(r => r.j), f)));
+  else if (det !== "cascade") { let best = 101, bd = 9; // integer scores tie: pick the achievable threshold closest to the target
+    for (let t = 0; t <= 101; t++) { const d = Math.abs(metrics(R, 0, t).fpr - f); if (d < bd - 1e-12) { bd = d; best = t; } } $("t2").value = best; }
   else { const t1 = qThr(ben.map(r => r.s1), 0.2); $("t1").value = t1; let best = 101;
     for (let t2 = 101; t2 >= 0; t2--) { if (metrics(R, t1, t2).fpr <= f + 1e-9) best = t2; else break; } $("t2").value = best; }
   document.querySelectorAll(".presets button").forEach(b => b.classList.toggle("on", +b.dataset.f === f));
