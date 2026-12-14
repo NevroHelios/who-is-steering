@@ -29,7 +29,7 @@ image = (
 @app.function(
     image=image,
     volumes={"/data": vol},
-    secrets=[modal.Secret.from_name("adaption-keys"), modal.Secret.from_name("vllm-serve-secrets")],
+    secrets=[modal.Secret.from_name("adaption-keys")],  # add the vllm secret only if using vllm: models
     timeout=24 * 60 * 60,
     cpu=4,
     memory=8192,

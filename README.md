@@ -151,15 +151,19 @@ No labelled data exists for most of these actor types, so we built a simulator a
 
 ### Reproduce the results
 
-```bash
-uv sync
-cd analysis
-bash run_final2.sh          # all tables -> results/final/
-uv run --with matplotlib python ../docs/figures/make_figures.py   # figures
-```
+Full guide, environment variables and expected numbers: **[`scripts/README.md`](scripts/README.md)**.
 
-Generating new traces needs inference API keys (`ADAPTION_API_KEY`, ...) and, optionally, a Modal account:
-`uv run modal run --detach modal_app/datagen.py --out <name> --scenarios 120`.
+```bash
+git clone https://github.com/NevroHelios/who-is-steering && cd who-is-steering
+
+# A. from the released data: no API keys, exact paper numbers
+bash scripts/reproduce_from_release.sh headline   # ~3 min
+bash scripts/reproduce_from_release.sh all        # ~20 min: every table -> results/final/
+
+# B. from scratch: generate your own data (needs ADAPTION_API_KEY), results close to the paper
+bash scripts/generate_and_evaluate.sh quick 12     # small check
+bash scripts/generate_and_evaluate.sh paper 120    # paper scale
+```
 
 ## Responsible use
 
